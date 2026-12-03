@@ -456,8 +456,8 @@ jobs:
           docker compose cp app:/tmp/ws05-public-key.pem "$RUNNER_TEMP/ws05-public-key.pem"
           docker compose cp caddy:/data/caddy/pki/authorities/local/root.crt "$RUNNER_TEMP/ws05-caddy-ca.pem"
           WS05_CI_RUN=1 WS05_MODE=proxy WS05_CLIENTS=1 WS05_PUBLIC_KEY_FILE="$RUNNER_TEMP/ws05-public-key.pem" WS05_CA_FILE="$RUNNER_TEMP/ws05-caddy-ca.pem" NODE_EXTRA_CA_CERTS="$RUNNER_TEMP/ws05-caddy-ca.pem" node scripts/loadRealtime.mjs
-          python -m pip install "websocket-client>=1.7,<2"
-          WS05_CI_RUN=1 WS05_CA_FILE="$RUNNER_TEMP/ws05-caddy-ca.pem" WS05_PUBLIC_KEY_FILE="$RUNNER_TEMP/ws05-public-key.pem" REQUESTS_CA_BUNDLE="$RUNNER_TEMP/ws05-caddy-ca.pem" PYTHONPATH=SDK/client/python python tests/verifyRealtimeClient.py
+          python -m pip install "websocket-client>=1.7,<2" "certifi>=2024.2.2"
+          WS05_CI_RUN=1 WS05_CA_FILE="$RUNNER_TEMP/ws05-caddy-ca.pem" WS05_PUBLIC_KEY_FILE="$RUNNER_TEMP/ws05-public-key.pem" SSL_CERT_FILE="$RUNNER_TEMP/ws05-caddy-ca.pem" REQUESTS_CA_BUNDLE="$RUNNER_TEMP/ws05-caddy-ca.pem" PYTHONPATH=SDK/client/python python tests/verifyRealtimeClient.py
           # New ticket and signed snapshot must work after an actual restart.
           docker compose restart app
           docker compose --profile standalone-https up --detach --wait --wait-timeout 90 app
