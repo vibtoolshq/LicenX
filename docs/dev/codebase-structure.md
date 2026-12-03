@@ -19,7 +19,7 @@
 | `src/server/backupControl.ts`, `fullBackupWorker.ts` | Backup API, key/account/job/schedule and isolated archive worker |
 | `src/server/diagnostics.ts`, `serverDiagnostics.ts` | Safe diagnostic event ingestion and privileged server probes |
 | `functions/`, `wrangler.toml` | Cloudflare Pages adapter and bindings |
-| `SDK/client/python/licenx/` | Primary pip-installable Python SDK 1.2.6 and tests |
+| `SDK/client/python/licenx/` | Primary pip-installable Python SDK 1.2.9 and tests |
 | `SDK/client/python/docs/` | SDK developer usage and configuration |
 | `engine/socketcore/` | Optional SocketCore transport |
 | `tests/`, `tests/e2e/` | Node API/security/contract tests and browser/CI scenarios |

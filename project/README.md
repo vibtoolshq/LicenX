@@ -18,6 +18,14 @@ Admin session, API Bearer token, license key এবং customer PIN ভিন্
 নতুন integration-এর **একমাত্র recommended package**: [`SDK/client/python/licenx/`](../SDK/client/python/licenx/README.md)। Python package/import `licenx`; পাবলিক facade `XLicenseClient`।
 
 ```bash
+python -m pip install "licenx==1.2.9"
+# Optional strict WSS support:
+python -m pip install "licenx[realtime]==1.2.9"
+```
+
+Source checkout alternative:
+
+```bash
 python -m pip install ./SDK/client/python/licenx
 ```
 
@@ -29,13 +37,16 @@ result = client.login(input("License key: ").strip())
 if not result.success:
     raise SystemExit(result.message)
 try:
-    # Licensed app logic.
+    if client.is_authenticated():
+        # Licensed app logic.
+        pass
     pass
 finally:
-    client.logout()
+    if not client.logout():
+        print("Warning: remote device release was not confirmed")
 ```
 
-`licenx.config.py`-তে trusted `public_key_pem`, HTTPS `server_url`, app identifier এবং **actual app_version** দিতে হবে। `min_version` সার্ভারের policy, client version নয়। SDK license key persist করে না; online login ও signed-response verification প্রয়োজন। [English guide](../SDK/client/python/docs/GUIDE_EN.md) · [বাংলা guide](../SDK/client/python/docs/GUIDE_BN.md)।
+`licenx.config.py`-তে trusted `public_key_pem`, HTTPS `server_url`, app identifier এবং **actual app_version** দিতে হবে। `min_version` সার্ভারের policy, client version নয়। SDK license key persist করে না; online login ও signed-response verification প্রয়োজন। নতুন integration-এ Python literal config ব্যবহার করুন; JSON legacy compatibility/export-এর জন্য। `has_login_session()` UI hint; protected operation-এর আগে `is_authenticated()` / `is_valid()` পরীক্ষা করুন। [English guide](../SDK/client/python/docs/GUIDE_EN.md) · [বাংলা guide](../SDK/client/python/docs/GUIDE_BN.md)।
 
 **Python SDK:** একটি supported SDK হলো `licenx` (`SDK/client/python/licenx/`)। Admin download-এ `licenx-python-sdk.zip` primary source kit পাওয়া যায়।
 

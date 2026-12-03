@@ -16,4 +16,4 @@ The GUI disables config/live controls while checks run. Reports redact license k
 
 ## Screenshot Diagnosis
 
-The attached screenshot's four-field validation text is not present in this current source. Current code asks for the client version separately. A console launched from an older extracted folder can still show the old behavior; verify the exact script path and checkout before diagnosing the config itself.
+The older four-field validation screenshot is historical, not a current UI capture. Current code asks for the client version separately. A console launched from an older extracted folder can still show the old behavior; verify the exact script path and checkout before diagnosing the config itself.

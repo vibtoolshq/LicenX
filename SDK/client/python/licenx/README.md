@@ -1,18 +1,24 @@
 # LicenX Python SDK — `licenx`
 
-**Primary Python client SDK for LicenX applications.** Version **1.2.9** (current source version; requires a compatible hardened Node/VPS server); Python **3.8+**. Package/install/import name: `licenx`. Repository overview: the root `README.md` in the trusted LicenX source checkout (not a file automatically installed next to this wheel metadata).
+**Primary Python client SDK for LicenX applications.** Version **1.2.9** (current source and official published SDK; requires a compatible hardened Node/VPS server); Python **3.8+**. Package/install/import name: `licenx`. Repository overview: the root `README.md` in the trusted LicenX source checkout (not a file automatically installed next to this wheel metadata).
 
-> **Single supported SDK:** `licenx` (installable from a verified wheel or the Admin's primary `licenx-python-sdk.zip` source kit). The reference SDK is retired. PyPI publication is not automatic.
+> **Single supported SDK:** `licenx` (installable from a verified wheel or the Admin's primary `licenx-python-sdk.zip` source kit). The reference SDK is retired. The official v1.2.9 distribution is published; ordinary source pushes do not publish new versions.
 
 ## Installation
 
-From the LicenX repository root:
+```bash
+python -m pip install "licenx==1.2.9"
+# Optional strict WSS support:
+python -m pip install "licenx[realtime]==1.2.9"
+```
+
+Official [GitHub release](https://github.com/vibtoolshq/LicenX/releases/tag/python-sdk-v1.2.9) and [PyPI](https://pypi.org/project/licenx/1.2.9/), published 2026-11-20. From the LicenX repository root (development alternative):
 
 ```bash
 python -m pip install ./SDK/client/python/licenx
 ```
 
-Or run `python -m pip install .` within this package directory. The package depends on `cryptography>=41.0.0` for trusted RSA/Ed25519 response verification; optional `requests` transport has a standard-library `urllib` fallback. For opt-in secure WebSocket use `pip install 'licenx[realtime]==1.2.9'`; this extra installs `websocket-client` and `certifi`. WSS uses strict hostname/certificate verification with system roots plus certifi roots, and falls back only to freshly signed HTTPS validation if the trusted CA bundle is missing or unreadable. The release workflow can attach wheel and source distribution files to GitHub Releases; **PyPI publication requires an explicitly authorized release request and passing release workflow**.
+Or run `python -m pip install .` within this package directory. The package depends on `cryptography>=41.0.0` for trusted RSA/Ed25519 response verification; optional `requests` transport has a standard-library `urllib` fallback. For opt-in secure WebSocket use `pip install 'licenx[realtime]==1.2.9'`; this extra installs `websocket-client` and `certifi`. WSS uses strict hostname/certificate verification with system roots plus certifi roots, and can resume HTTP authorization only after fresh signed HTTPS verification if the trusted CA bundle is missing or unreadable. The release workflow can attach wheel and source distribution files to GitHub Releases; **PyPI publication requires an explicitly authorized release request and passing release workflow**.
 
 ## Configuration
 
@@ -29,7 +35,7 @@ app_config = {
 }
 ```
 
-Replace the placeholder public key with the trusted public key provisioned by your LicenX administrator. The `app_version` must describe the running client; do **not** substitute server policy `min_version`. A missing/invalid trust anchor or required app version fails closed. Legacy JSON configuration is supported for existing users.
+Replace the placeholder public key with the trusted public key provisioned by your LicenX administrator. The `app_version` must describe the running client; do **not** substitute server policy `min_version`. A missing/invalid trust anchor or required app version fails closed. New integrations must use a literal application-root `licenx.config.py`. Admin JSON is export/interchange material; legacy JSON loaders remain for existing integrations, not new-app runtime configuration. The separate diagnostic console still selects JSON explicitly.
 
 ## Quick start
 
@@ -48,6 +54,8 @@ if not result.success:
 print(f"License Activated! Tier: {client.get_tier()}")
 print(f"Hardware ID: {result.hwid}")
 ```
+
+The basic example is an interactive activation illustration, not the full application lifecycle. Use the cleanup pattern below and check authorization before each protected operation.
 
 ### Optional per-device application statistics (SDK-STAT-01)
 
@@ -85,6 +93,10 @@ finally:
 
 For opt-in `useWebSocket=True`, distinguish `client.has_login_session()` (UI-only hint) from `client.is_authenticated()` or `client.is_valid()` (authorization status). A signed legacy `keep_login_on_network_error` metadata flag does **not** change the current opted-in worker's UI-hint retention behavior between true/false; after grace expires, protected operations remain blocked until a fresh verified HTTPS check.
 
+For both HTTP-only and WSS-opted-in clients, a transient transport outage may retain the in-memory UI session. Only recognized transient errors can use the configured bounded grace; a TLS/signature/protocol failure pauses authorization without granting grace. Grace expiry pauses protected operations, not necessarily the UI login. A freshly verified signed heartbeat can recover authorization; only a verified terminal denial ends the session automatically. Check `is_authenticated()` / `is_valid()` before protected work, not `has_login_session()`, the tier, or a cached payload. HTTP-only `get_connection_state()` returns `HTTP_ONLY` even while authorization is paused.
+
+An active-session replacement validates the candidate first using a separate communicator. Failed validation preserves the existing session and worker. A different verified key is installed only after confirmed proof-bound release of the old slot; if release is unconfirmed, the existing UI session is retained, authorization requires signed re-verification, and candidate cleanup is best-effort. Same-key revalidation does not unbind the current device. A late reply for a changed session is rejected. A pending release from explicit logout must be reconciled before a new binding; `PREVIOUS_SESSION_LOGOUT_FAILED` (503) can block login.
+
 The SDK deliberately does **not** persist license keys in reversible local session files. `auto_login()` commonly returns `NO_SAVED_SESSION`; prompt the user again or integrate your own secure OS-backed credential management. Initial login always requires online validation; configured outage grace applies only to allowed temporary conditions after validation.
 
 ## Public API
@@ -98,7 +110,9 @@ The SDK deliberately does **not** persist license keys in reversible local sessi
 | `client.ping()` | Explicit heartbeat |
 | `client.report_stats({...})` | Opt-in per-device dynamic statistics snapshot |
 | `client.logout()` | Logout and slot release request |
-| `client.get_tier()`, `client.get_hwid()` | Active license information |
+| `client.get_tier()`, `client.get_hwid()` | Display metadata; not an authorization decision |
+| `client.is_authenticated()` / `client.is_valid()` | Current authorization checks |
+| `client.has_login_session()` / `client.get_connection_state()` | UI-only session and transport state |
 
 Other modules (`server`, `storage`, `device`, `offline`, `login`, `logout`) support the facade; direct low-level integration is not required for normal use.
 
@@ -110,6 +124,8 @@ Other modules (`server`, `storage`, `device`, `offline`, `login`, `logout`) supp
 - Diagnostic console and tests: `SDK/client/python/licenx/test/` (**repository-only; not included in the generated source ZIP**).
 
 ```bash
+# In a disposable virtual environment, from repository root:
+python -m pip install "./SDK/client/python/licenx[realtime,requests]"
 python -m unittest discover -s SDK/client/python/licenx/test -p "test_*.py"
 ```
 

@@ -6,4 +6,4 @@ This is the broadest harness test module. It verifies explicit config loading, a
 
 It also tests diagnostic report redaction, minimal validation telemetry, optional public-IP lookup, heartbeat-policy preservation, timeout budgeting, GUI/CLI consent gates, production cancellation, live-control locking, admin logout observation/deduplication, revocation reporting, and stopping further diagnostics after logout. Tests mock live clients; the pass result does not mean any live request occurred.
 
-Run with `python -m unittest -q licenx.test.test_live_config` from `SDK/`. The current checkout passed 46 tests on 2026-10-14.
+Run with `python -m unittest discover -s SDK/client/python/licenx/test -p "test_live_config.py"` from repository root after installing the source SDK in an isolated environment. The historical 2026-10-14 receipt reported 46 tests; current source contains 48 test methods (static inventory, not a new run).

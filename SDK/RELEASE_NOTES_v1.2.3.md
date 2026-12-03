@@ -1,5 +1,7 @@
 > Historical release note: preserve original version-specific claims. Current app integrations use SDK/client/python/licenx/ (import licenx); SDK/x_license_python/ is reference-only.
 
+> **Historical release note.** Current supported release: `licenx==1.2.9` ([GitHub release](https://github.com/vibtoolshq/LicenX/releases/tag/python-sdk-v1.2.9) and [PyPI](https://pypi.org/project/licenx/1.2.9/), published 2026-11-20). The version-specific narrative below is retained; it is not a current integration guide.
+
 # Python SDK v1.2.3
 
 This patch release improves SDK-side error correlation and makes the live diagnostic console safer and clearer to operate.
@@ -18,7 +20,7 @@ This patch release improves SDK-side error correlation and makes the live diagno
 
 No existing public SDK exports were removed. `app_version` must be supplied through configuration or the client constructor before validation; missing values fail closed before transport. License-key persistence remains disabled. The example no longer prints the key, and a regression test guards its output. The README's documented `request_id` snippet is syntactically valid and covered by a fenced-Python syntax check.
 
-The local v1.2.3 source candidate has not been tagged or published. No staging or production validation was performed, and this release note is not a production-readiness certification.
+At the original note date, v1.2.3 was a local candidate. Subsequently its immutable tag was created, but the release matrix failed and no PyPI distribution or GitHub Release was published from that tag; see [migration receipts](PRIMARY_SDK_MIGRATION.md). No staging or production validation was performed, and this release note is not a production-readiness certification.
 
 ---
 
@@ -40,4 +42,4 @@ The local v1.2.3 source candidate has not been tagged or published. No staging o
 
 বিদ্যমান public SDK export সরানো হয়নি। Validation-এর আগে config অথবা client constructor-এ `app_version` দিতে হবে; না থাকলে transport শুরু হওয়ার আগেই fail closed হয়। License-key persistence বন্ধই আছে। Sample app আর license key print করে না; regression test output-এ key অনুপস্থিতি নিশ্চিত করে। README-র Python snippets-ও syntax test-এর আওতায় আছে।
 
-স্থানীয় v1.2.3 source candidate এখনো tag বা publish করা হয়নি। Staging/production validation হয়নি এবং এই release note production-readiness certification নয়।
+মূল নথির সময় v1.2.3 local candidate ছিল। পরে immutable tag তৈরি হলেও release matrix ব্যর্থ হয়; ওই tag থেকে GitHub Release বা PyPI distribution প্রকাশ হয়নি। Staging/production validation হয়নি এবং এই release note production-readiness certification নয়।

@@ -10,7 +10,7 @@ It adjusts `sys.path` so the example works from an extracted SDK directory or th
 
 ## Integration Guidance
 
-Replace the demonstration callback and `run_premium_features()` boundary with the host application's actual feature gating. Always check `LoginResult.success`, handle `request_id` where useful for support, and explicitly report failed logout. The sample says it demonstrates production protection but is not itself a hardened production integration.
+Replace the demonstration callback and `run_premium_features()` boundary with the host application's actual feature gating. Check `LoginResult.success` on entry and `is_authenticated()` / `is_valid()` before each protected operation; never authorize from the cached tier or UI session. Handle `request_id` where useful for support and report failed logout. Use `finally` cleanup in the host. The sample says it demonstrates production protection but is not itself a hardened production integration.
 
 ## Credential Handling
 

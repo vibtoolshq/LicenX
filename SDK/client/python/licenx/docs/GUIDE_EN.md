@@ -5,13 +5,21 @@
 
 ## 1. Install
 
-From the LicenX repository root, with Python 3.8+:
+With Python 3.8+, install the official pinned release:
+
+```bash
+python -m pip install "licenx==1.2.9"
+# Optional strict WSS support:
+python -m pip install "licenx[realtime]==1.2.9"
+```
+
+From the repository root, for source integration:
 
 ```bash
 python -m pip install ./SDK/client/python/licenx
 ```
 
-`cryptography` is required to validate signed server responses. The optional `requests` HTTP transport falls back to `urllib`. A tagged release may provide `licenx` wheel/sdist assets on GitHub; the repository does not automatically publish to PyPI.
+`cryptography` is required to validate signed server responses. The optional `requests` HTTP transport falls back to `urllib`. Official v1.2.9 is published on [GitHub release](https://github.com/vibtoolshq/LicenX/releases/tag/python-sdk-v1.2.9) and [PyPI](https://pypi.org/project/licenx/1.2.9/), published 2026-11-20. Ordinary pushes do not publish; an explicit release request and successful workflow are required.
 
 ## 2. Configure the client
 
@@ -32,7 +40,7 @@ app_config = {
 
 Replace the example hostname, app slug, version and public key with **real, administrator-provisioned** values. The public key must be a trusted RSA/Ed25519 verification key; never embed the server's private key. Set `app_version` to the actual installed application release, not the server's `min_version` policy field.
 
-The SDK uses a data-only Python configuration loader; ambiguous discovered config files fail rather than silently choosing an arbitrary one. Existing integrations may continue using supported legacy JSON config.
+The SDK uses a data-only Python configuration loader; ambiguous discovered config files fail rather than silently choosing an arbitrary one. New integrations must use a literal application-root `licenx.config.py`. Admin JSON is export/interchange material; legacy JSON loaders remain for existing integrations, not new-app runtime configuration. The separate diagnostic console still selects JSON explicitly.
 
 ## 3. Login and protect your application
 
@@ -46,9 +54,12 @@ if not result.success:
 
 try:
     print("Licensed tier:", client.get_tier())
-    # Start protected functionality here.
+    if client.is_authenticated():
+        # Start protected functionality here.
+        pass
 finally:
-    client.logout()
+    if not client.logout():
+        print("Warning: remote device release was not confirmed")
 ```
 
 Never print full license keys, response tokens or user HWIDs in unattended logs. `LoginResult` exposes `success`, `message`, `code` and an optional sanitized `request_id` for support correlation.
@@ -75,18 +86,20 @@ The extended config and API references live in the **repository-only** paths `SD
 From the repository root:
 
 ```bash
+# In a disposable virtual environment, from repository root:
+python -m pip install "./SDK/client/python/licenx[realtime,requests]"
 python -m unittest discover -s SDK/client/python/licenx/test -p "test_*.py"
 ```
 
 The included diagnostic test console can issue real validation/logout requests and may create device bindings or logs if pointed at a live service. Use isolated, explicitly authorized credentials. Local tests do not certify a deployed instance.
 
-## 7. Optional realtime and authorization versus UI continuity (v1.2.6)
+## 7. Optional realtime and authorization versus UI continuity (v1.2.9)
 
-For compatible applications, explicitly opt in with `"useWebSocket": True` in the literal `app_config` (Boolean, not a string), install the optional `websocket-client` transport (`licenx[realtime]` extra), and have an operator enable the Node realtime gateway plus the app's WebSocket permission. Existing HTTP clients remain HTTP-only. A global/unscoped license cannot acquire the device-bound WSS ticket and continues using verified HTTPS.
+For compatible applications, explicitly opt in with `"useWebSocket": True` in the literal `app_config` (Boolean, not a string), install the optional `licenx[realtime]==1.2.9` extra (`websocket-client` plus `certifi`), and have an operator enable the Node realtime gateway plus the app's WebSocket permission. Existing HTTP clients remain HTTP-only. A global/unscoped license cannot acquire the device-bound WSS ticket and continues using verified HTTPS.
 
 After signed online login, the worker obtains a short-lived ticket and requires a trusted signed, app/device-bound `license.snapshot`. Socket opens, unsigned change frames and UI hints **never** grant licensed privileges. The worker may report `CONNECTING`, `CONNECTED`, `RECONNECTING`, `HTTP_FALLBACK`, `OFFLINE_GRACE`, `PAUSED_UNVERIFIED` or `INVALIDATED` through `get_connection_state()`. Handle `on_connection_state_change(state)` on a worker thread; GUI code must marshal UI updates to its main thread.
 
-When temporary transport failure exceeds `offline_grace_seconds`, opted-in clients can retain `has_login_session() == True` as **UI-only memory**, while `is_authenticated()` and `is_valid()` return **False** and protected operations remain blocked. Recovery requires a newly verified nonce-bound HTTPS heartbeat. The source stores the signed server `keep_login_on_network_error` Boolean but **does not use its ON/OFF value to change that UI-hint retention behavior** in v1.2.6; both values behave the same for this purpose. Do not promise that the OFF setting automatically removes the visible login session. HTTP-only clients have their separate invalidation behavior. Signed revoked/expired/unbound proof invalidates regardless of UI continuity.
+When temporary transport failure exceeds `offline_grace_seconds`, opted-in clients can retain `has_login_session() == True` as **UI-only memory**, while `is_authenticated()` and `is_valid()` return **False** and protected operations remain blocked. Recovery requires a newly verified nonce-bound HTTPS heartbeat. The source stores the signed server `keep_login_on_network_error` Boolean but **does not use its ON/OFF value to change that UI-hint retention behavior** in v1.2.9; both values behave the same for this purpose. Do not promise that the OFF setting automatically removes the visible login session. For both HTTP-only and WSS-opted-in clients, a transient transport outage may retain the in-memory UI session. Only recognized transient errors can use the configured bounded grace; a TLS/signature/protocol failure pauses authorization without granting grace. Grace expiry pauses protected operations, not necessarily the UI login. A freshly verified signed heartbeat can recover authorization; only a verified terminal denial ends the session automatically. Check `is_authenticated()` / `is_valid()` before protected work, not `has_login_session()`, the tier, or a cached payload. HTTP-only `get_connection_state()` returns `HTTP_ONLY` even while authorization is paused. Signed revoked/expired/unbound proof invalidates regardless of UI continuity.
 
 ## 8. Error handling and operational safety
 
@@ -97,3 +110,11 @@ When temporary transport failure exceeds `offline_grace_seconds`, opted-in clien
 - For more than facade methods, consult the **repository-only** extended `SDK/client/python/docs/API_REFERENCE.md` and `CONFIGURATION.md`. These references and the historical source-map notes are **not** among the wheel's three declared packaged Markdown files; use [bundled docs](README.md) from an installed distribution.
 
 **Evidence:** `licenx/client.py`, `realtime.py`, `storage.py`, `server.py`, `logout.py`, `test/test_realtime.py`, and the package metadata. This guide was aligned by source inspection; installation/GUI/network requests were **not executed** for this audit.
+
+## 9. Current integration details
+
+The realtime extra declares `websocket-client>=1.7,<2` and `certifi>=2024.2.2`. WSS uses a per-connection SSL context with system plus certifi roots, required certificates and hostname checks. Missing/corrupt CA data, untrusted chains and hostname errors fail closed; HTTPS fallback requires a fresh verified signed heartbeat. No global CA override or TLS bypass.
+
+An active-session replacement validates the candidate first using a separate communicator. Failed validation preserves the existing session and worker. A different verified key is installed only after confirmed proof-bound release of the old slot; if release is unconfirmed, the existing UI session is retained, authorization requires signed re-verification, and candidate cleanup is best-effort. Same-key revalidation does not unbind the current device. A late reply for a changed session is rejected. A pending release from explicit logout must be reconciled before a new binding; `PREVIOUS_SESSION_LOGOUT_FAILED` (503) can block login.
+
+Optional `client.report_stats({...})` sends an explicitly supplied nonsecret flat snapshot (1–40 labels; max 4096 UTF-8 bytes) after signed report capability acquisition. Check its `success`/`code` result; no automatic stats collection, billing trust or permission grant. See the repository API reference for all fields.

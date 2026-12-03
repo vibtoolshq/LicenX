@@ -1,5 +1,7 @@
 # Python SDK Forensic Audit
 
+> **Historical evidence — not current instructions.** The original dated findings and counts below are preserved. Current maintained SDK is 1.2.9; use the current package README, API/configuration references and the v1.2.9 production reference. Historical source paths, tracked-data status, release claims and test outcomes are not assertions about the current checkout. Current server acceptance remains separate.
+
 ## Scope and Evidence
 
 This audit describes the current local checkout of `SDK/`, including pre-existing uncommitted edits. It is a source/test review, not a hosted or production audit. The focused live-config suite passed 46 tests, README/key-redaction regressions passed 3 tests, and full Python SDK discovery passed 105 tests on 2026-10-14 from the `SDK/` directory. SDK ZIP parity passed for 66 packaged files. No live config, license activation, server request, deployment, or database operation was performed for these checks.

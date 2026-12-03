@@ -2,7 +2,7 @@
 
 Primary SDK test harness: SDK/client/python/licenx/test/ exercises the installable licenx package. Use synthetic fixtures or separately authorized disposable test credentials; no second SDK harness exists.
 
-This directory contains `app.py`, an interactive test application built using Python `tkinter` (with automatic headless CLI fallback) to test all features of the LicenX / VCON Python Client SDK and backend licensing server.
+This directory contains `app.py`, an interactive test application built using Python `tkinter` (with automatic headless CLI fallback) to exercise the configured SDK and selected public endpoints; it is not exhaustive feature or production certification.
 
 ---
 
@@ -28,7 +28,7 @@ Set only the allowlist appropriate to the target. Matching is by exact hostname;
 
 ### 2. Select the App Config
 
-In the Web Admin Dashboard, download the client config, then use **Browse Config File** in the console. The download contains `server_url`, `app_name`, and `public_key_pem`, but it does not contain the running client's release version. If `app_version` is absent, the console asks you to enter the actual client version. Do not use `min_version` as the client version; it is server policy. The console derives and displays the hostname and target class from `server_url`; config loading makes no network request. Staging hosts must match `LICENX_STAGING_HOSTS`; Production hosts must match `LICENX_PRODUCTION_TEST_HOSTS`.
+In the Web Admin Dashboard, download the client JSON export (diagnostic-console use only, not new-app runtime configuration), then use **Browse Config File** in the console. The download contains `server_url`, `app_name`, and `public_key_pem`, but it does not contain the running client's release version. If `app_version` is absent, the console asks you to enter the actual client version. Do not use `min_version` as the client version; it is server policy. The console derives and displays the hostname and target class from `server_url`; config loading makes no network request. Staging hosts must match `LICENX_STAGING_HOSTS`; Production hosts must match `LICENX_PRODUCTION_TEST_HOSTS`.
 
 For Production, independently verify the hostname and use only the separately approved disposable test license. Activation writes live validation/audit activity and may bind the device. Full diagnostics perform more live checks and finish by logging out/unbinding; audit records may remain. The UI requires an additional Production confirmation before activation and before a full run.
 

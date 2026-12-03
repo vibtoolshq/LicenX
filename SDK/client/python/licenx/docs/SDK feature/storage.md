@@ -12,6 +12,6 @@ The worker validates interval (60–1200 seconds) and grace (0–3600 seconds) b
 
 ## Grace Semantics
 
-Offline grace defaults to zero. Only recognized transient transport/service codes can begin or continue a monotonic-clock outage window. Successful signed heartbeat resets the window. Denials, TLS/signature/challenge failures, malformed responses, and other non-transient codes invalidate immediately. When grace expires, the callback is invoked and the worker stops.
+Offline grace defaults to zero. For both HTTP-only and WSS-opted-in clients, a transient transport outage may retain the in-memory UI session. Only recognized transient errors can use the configured bounded grace; a TLS/signature/protocol failure pauses authorization without granting grace. Grace expiry pauses protected operations, not necessarily the UI login. A freshly verified signed heartbeat can recover authorization; only a verified terminal denial ends the session automatically. Check `is_authenticated()` / `is_valid()` before protected work, not `has_login_session()`, the tier, or a cached payload. HTTP-only `get_connection_state()` returns `HTTP_ONLY` even while authorization is paused. The worker keeps retrying signed verification; terminal denial triggers invalidation and cleanup.
 
-Set `enable_background_heartbeat=False` only when the integrating app accepts that automatic revocation and grace-expiry detection are disabled. A successful login by itself does not provide continuous authorization.
+Set `enable_background_heartbeat=False` only when the integrating app accepts that automatic server heartbeat checks are disabled in HTTP mode (manual signed checks remain necessary). A successful login by itself does not provide continuous authorization.

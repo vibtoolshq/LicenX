@@ -1,5 +1,7 @@
 # Existing-documentation reconciliation
 
+> Historical documentation-suite audit: version and scope references below describe the original audit, not the current SDK. The maintained release is now `licenx==1.2.9`; see [Python SDK](../users/features/python-sdk.md) and [configuration](../../SDK/client/python/docs/CONFIGURATION.md). The original reconciliation table is retained.
+
 The audit compared the current implementation and available existing docs (`README.md`, `MEMORY.md`, `AGENTS.md`, `project/README.md`, SDK guides, deployment/release notes, historic feature documentation). **Only `docs/` is authorized for changes** in this task; existing historical files outside `docs/` were not rewritten.
 
 | Source/document claim or potential conflict | Verified evidence | Resolution in this suite |

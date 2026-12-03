@@ -25,11 +25,11 @@ The manifest also declares `motion ^12.23.24` and `@google/genai ^2.4.0`, but th
 
 `typescript ^7.0.2`, `tsx ^4.21.0`, `esbuild 0.28.2`, `tailwindcss ^4.3.3`, `@tailwindcss/vite ^4.3.3`, `@vitejs/plugin-react ^6.1.1`, `autoprefixer ^10.4.21`, and relevant TypeScript type packages.
 
-Manifest `name = react-example`, `version = 0.0.5` are internal project metadata; the product brand is **LicenX** and the Python SDK independently declares `licenx 1.2.6`. Do not infer product release versions from the root npm package version.
+Manifest `name = react-example`, `version = 0.0.5` are internal project metadata; the product brand is **LicenX** and the Python SDK independently declares `licenx 1.2.9`. Do not infer product release versions from the root npm package version.
 
 ## Python SDK
 
-`SDK/client/python/licenx/pyproject.toml`: `name=licenx`, `version=1.2.6`, `requires-python >=3.8`, required `cryptography >=41.0.0`. Extras: `requests>=2.28.0` and optional `websocket-client>=1.7,<2` for realtime; verify chosen client install path.
+`SDK/client/python/licenx/pyproject.toml`: `name=licenx`, `version=1.2.9`, `requires-python >=3.8`, required `cryptography >=41.0.0`. Extras: `requests>=2.28.0` and optional realtime extra `websocket-client>=1.7,<2` and `certifi>=2024.2.2`; verify chosen client install path.
 
 ## Runtime services and deployment
 

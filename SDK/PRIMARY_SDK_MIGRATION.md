@@ -14,9 +14,7 @@ Use `python -m pip install ./SDK/client/python/licenx` from a trusted checkout.
 The Admin download endpoint `GET /api/sdk/download/python` now serves
 `licenx-python-sdk.zip`, whose extracted directory supports `pip install .`.
 A vetted wheel from a separately authorized GitHub Release is also supported.
-Public `pip install licenx` must NOT be trusted until PyPI name ownership,
-package integrity, versions, signing and release have been verified.
-No PyPI upload, tag push, or release asset publication was authorized here.
+Current approved package: `licenx==1.2.9` ([GitHub release](https://github.com/vibtoolshq/LicenX/releases/tag/python-sdk-v1.2.9) and [PyPI](https://pypi.org/project/licenx/1.2.9/), published 2026-11-20). Pin the reviewed version; check published artifact digests against the release receipt. The original migration did not authorize publication; subsequent explicit release requests did. Ordinary pushes do not publish.
 
 Create application-root `licenx.config.py` with a literal `app_config` dict.
 The SDK uses AST literal parsing, not arbitrary Python execution. Include the
@@ -125,3 +123,17 @@ Install verified public package: `python -m pip install licenx==1.2.4`. Do **not
 The authorized production integration baseline is the **already-published** [`python-sdk-v1.2.6`](https://github.com/vibtoolshq/LicenX/releases/tag/python-sdk-v1.2.6) GitHub Release, not a new SDK build or upload. The tag resolves to source `2fb5d32976292d8ec86e88eb1b3c322e47210ae1`. Official `licenx-1.2.6-py3-none-any.whl` SHA256: `a15db11d39900af77261983fb086b6e42fecbacf2066d145196961d16b67fa60`; `licenx-1.2.6.tar.gz` SHA256: `37250eec2b8f959cbac6c8e611c6758790e9afebdb844372ef198c16f5b5cdc4`.
 
 CalGrid v1.0.1 signed production validation, PC/RDP login and operator-observed >3-hour RDP session stability support the **License Core login/session** acceptance; other revoke/expiry, legacy proof-based logout cutover and complete Admin Realtime acceptance remain separate. The server source baseline is [server-prod-2026.11.16](https://github.com/vibtoolshq/LicenX/releases/tag/server-prod-2026.11.16). See [Production Baseline](../deploy/PRODUCTION_BASELINE_2026-11-16.md). Preserve this SDK tag and artifacts; release a **new version** for later SDK changes.
+
+## Current release reference — v1.2.9
+
+```bash
+python -m pip install "licenx==1.2.9"
+# Optional strict WSS support:
+python -m pip install "licenx[realtime]==1.2.9"
+```
+
+New integrations must use a literal application-root `licenx.config.py`. Admin JSON is export/interchange material; legacy JSON loaders remain for existing integrations, not new-app runtime configuration. The separate diagnostic console still selects JSON explicitly.
+
+The realtime extra declares `websocket-client>=1.7,<2` and `certifi>=2024.2.2`. WSS uses a per-connection SSL context with system plus certifi roots, required certificates and hostname checks. Missing/corrupt CA data, untrusted chains and hostname errors fail closed; HTTPS fallback requires a fresh verified signed heartbeat. No global CA override or TLS bypass.
+
+The v1.2.8 immutable request failed its cross-version TLS fixture tests; v1.2.9 corrected that fixture and passed release run [44791899845](https://github.com/vibtoolshq/LicenX/actions/runs/44791899845), 27/27 jobs. The source SHA is `cf51975542b2cec28d7c4a22a2c212a59fcd95a0` and release-request/tag SHA is `83462f1497bb87f8a6c1e6d6ef6aed82ff6130e4`. Wheel SHA256: `736e0664cace3d1f3eb5cf0f406360d8ca368f293f434342d98bc40e0a2de3d3`. Do not move old tags or infer VPS deployment from PyPI. See [current production integration policy](../project/LICENX_PYTHON_SDK_v1.2.9_FINAL_PRODUCTION_FREEZE.md).

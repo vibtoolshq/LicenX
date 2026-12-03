@@ -24,3 +24,7 @@ Use a trusted RSA or Ed25519 public key and the actual application release for `
 `SDKConfig.from_discovered_file()` performs Python-first discovery and retains legacy JSON discovery when no Python config exists. Conflicting candidates fail explicitly. `SDKConfig.from_config_path(path)` loads an explicit Python or JSON file. `from_json_file()` and `export_to_file()` remain available for legacy integrations.
 
 The app's trusted public key must be provisioned through a trusted channel. Missing/invalid keys fail before validation transport; missing `app_version` retains the existing local `APP_VERSION_REQUIRED` response. `client_options` and `sdk_fixed_constraints` in the sample are informational and are not merged into runtime config.
+
+## Current integration policy
+
+New integrations must use literal `licenx.config.py`; alternate Python filenames require an explicit path. JSON is an Admin export/interchange artifact for new apps, with legacy runtime loaders retained for older integrations and explicit JSON selection in the separate diagnostic tool. Discovery also checks the supported executable directory. See [exact field matrix](../../../docs/CONFIGURATION.md).

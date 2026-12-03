@@ -1,5 +1,7 @@
 > Historical release note: preserve original version-specific claims. Current app integrations use SDK/client/python/licenx/ (import licenx); SDK/x_license_python/ is reference-only.
 
+> **Historical release note.** Current supported release: `licenx==1.2.9` ([GitHub release](https://github.com/vibtoolshq/LicenX/releases/tag/python-sdk-v1.2.9) and [PyPI](https://pypi.org/project/licenx/1.2.9/), published 2026-11-20). The version-specific narrative below is retained; it is not a current integration guide.
+
 # Python SDK v1.2.2
 
 This patch release strengthens login cleanup, session replacement, heartbeat configuration, and resilience during temporary service outages.

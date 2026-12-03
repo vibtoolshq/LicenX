@@ -1,5 +1,7 @@
 > Historical verification record: the paths and outcomes below describe their audit dates. Current primary Python SDK: SDK/client/python/licenx/; SDK/x_license_python/ is reference-only. Do not interpret old results as current production assurance.
 
+> **Historical evidence — not current instructions.** The original dated findings and counts below are preserved. Current maintained SDK is 1.2.9; use the current package README, API/configuration references and the v1.2.9 production reference. Historical source paths, tracked-data status, release claims and test outcomes are not assertions about the current checkout. Current server acceptance remains separate.
+
 # Forensic Verification & Audit Report
 
 **Target Scope:** Python Client SDK (`x_license_python`) & Server Backend License Engine

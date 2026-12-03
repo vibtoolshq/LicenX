@@ -1,5 +1,7 @@
 # SDK-DFSE forensic documentation audit — LicenX Python SDK 1.2.6
 
+> **Historical evidence — not current instructions.** The original dated findings and counts below are preserved. Current maintained SDK is 1.2.9; use the current package README, API/configuration references and the v1.2.9 production reference. Historical source paths, tracked-data status, release claims and test outcomes are not assertions about the current checkout. Current server acceptance remains separate.
+
 > **Audit snapshot:** 2026-11-18, the authorized Windows project workspace. **Task scope:** SDK documentation and existing source-map notes only. **Final documentation-readiness assessment:** **UNVERIFIED** for distribution/production (see validation limits below), despite source-level reconciliation and structural validation. No Git operation, SDK source/test/package config change, live license activation or production operation was authorized.
 
 ## A. SDK overview and architecture

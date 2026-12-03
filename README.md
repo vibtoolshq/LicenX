@@ -82,7 +82,15 @@ Preserve the PostgreSQL and app-storage volumes, private `.env`, setup credentia
 
 ## Primary Python SDK
 
-**Source:** [`SDK/client/python/licenx/`](SDK/client/python/licenx/README.md) · **Import:** `licenx` · **Package version:** 1.2.6 (stable SDK release target; requires a compatible hardened Node/VPS server and separate production acceptance).
+**Source:** [`SDK/client/python/licenx/`](SDK/client/python/licenx/README.md) · **Import:** `licenx` · **Package version:** 1.2.9 (official published SDK; requires compatible server and separate production acceptance).
+
+```bash
+python -m pip install "licenx==1.2.9"
+# Optional strict WSS support:
+python -m pip install "licenx[realtime]==1.2.9"
+```
+
+For development from the source checkout:
 
 ```bash
 python -m pip install ./SDK/client/python/licenx
@@ -99,14 +107,17 @@ if not result.success:
     raise SystemExit(f"License denied: {result.message} ({result.code})")
 try:
     print("License active:", client.get_tier())
-    # Run licensed application features.
+    if client.is_authenticated():
+        # Run licensed application features.
+        pass
 finally:
-    client.logout()
+    if not client.logout():
+        print("Warning: remote device release was not confirmed")
 ```
 
-The SDK does not persist license keys automatically. Login requires online validation; signed responses require `cryptography`. Its release workflow attaches `licenx` wheel/sdist assets to GitHub releases **but does not automatically publish to PyPI**. See the [English guide](SDK/client/python/docs/GUIDE_EN.md) or [বাংলা guide](SDK/client/python/docs/GUIDE_BN.md).
+The SDK does not persist license keys automatically. Login requires online validation; signed responses require `cryptography`. Official v1.2.9 is published on GitHub and PyPI. The explicit authorized SDK release-request workflow publishes verified wheel/sdist; ordinary pushes do not publish. See the [English guide](SDK/client/python/docs/GUIDE_EN.md) or [বাংলা guide](SDK/client/python/docs/GUIDE_BN.md).
 
-**Python SDK download:** `/api/sdk/download/python` keeps the same URL but serves the primary `licenx-python-sdk.zip`, generated from the maintained SDK and literal `licenx.config.py` template. Extract and run `python -m pip install .`, or install a verified wheel from an authorized GitHub Release. PyPI publication remains a separate owner-approved action. See [primary SDK migration](SDK/PRIMARY_SDK_MIGRATION.md).
+**Python SDK download:** `/api/sdk/download/python` keeps the same URL but serves the primary `licenx-python-sdk.zip`, generated from the maintained SDK and literal `licenx.config.py` template. Extract and run `python -m pip install .`, or install a verified wheel from an authorized GitHub Release. New PyPI publication remains a separate owner-approved action. Current SDK v1.2.9 uses proof-bound `POST /api/v2/license/logout`, not anonymous v1 logout. See [primary SDK migration](SDK/PRIMARY_SDK_MIGRATION.md).
 
 ## API surface
 
@@ -140,6 +151,8 @@ npm ci
 npm run lint
 npm test
 npm run build
+# In a disposable virtual environment, from repository root:
+python -m pip install "./SDK/client/python/licenx[realtime,requests]"
 python -m unittest discover -s SDK/client/python/licenx/test -p "test_*.py"
 ```
 
@@ -155,14 +168,14 @@ Keep admin credentials, license keys, signing keys, backup recovery keys and pri
 
 The optional realtime stack uses the existing HTTPS listener and is **OFF by default** through both `LICENX_REALTIME_TRANSPORT_ENABLED=false` (Docker Compose) and each App's `realtime_websocket_enabled=false`. New Python SDKs must opt in; old SDKs keep using signed HTTPS.
 
-The saved Admin **Keep Login on Network Error** switch is now delivered **only** in a trusted signed realtime snapshot. If the SDK has no trusted snapshot, the safe default is OFF. When ON, offline grace expiry preserves only the UI login session hint; it never permits unverified licensed operations. Admin reset/revoke and expiry still deny authorization.
+The saved Admin **Keep Login on Network Error** switch is now delivered **only** in a trusted signed realtime snapshot. If the SDK has no trusted snapshot, the safe default is OFF. In current SDK v1.2.9, the signed ON/OFF metadata does not change WSS UI-hint retention. Both HTTP-only and WSS clients pause unauthorized work on unverified failures and bounded grace expiry; verified terminal denial ends login. UI hints never grant permissions.
 
 WS-05 adds disposable trusted-localhost Caddy WSS, real Python WS client, bounded synthetic-load, restart and HTTP-only rollback gates to GitHub Phase-05 CI. **Successful CI is not approval for live deployment or 1k–10k devices.** See [WS-05 release, preflight, operational risks and rollback](deploy/WS05_RELEASE_GATE.md). No customer database/DNS/VPS is touched by this source update.
 
-**PyPI release workflow:** After a reviewed versioned SDK commit is on `main`, a separately approved `python-sdk-vX.Y.Z` tag triggers the existing GitHub Actions wheel/sdist release pipeline and final PyPI upload using repository secret `PYPI_API_TOKEN`. See [release and PyPI guide](SDK/PRIMARY_SDK_MIGRATION.md). No automatic publish on ordinary pushes.
+**PyPI release workflow:** After a reviewed versioned SDK commit is on `main`, a separately approved `SDK/release-requests/python-sdk-vX.Y.Z.txt` request creates the immutable tag and triggers the existing GitHub Actions wheel/sdist release pipeline and final PyPI upload using repository secret `PYPI_API_TOKEN`. See [release and PyPI guide](SDK/PRIMARY_SDK_MIGRATION.md). No automatic publish on ordinary pushes.
 
-## 2026-11-16 — License Core production baseline freeze
+## 2026-11-16 — Historical License Core production baseline freeze
 
-The deployed Node/VPS License Core source is frozen at [`server-prod-2026.11.16`](https://github.com/vibtoolshq/LicenX/releases/tag/server-prod-2026.11.16) (source SHA `2fb5d32976292d8ec86e88eb1b3c322e47210ae1`). The separately published Python SDK `licenx==1.2.6` and its [`python-sdk-v1.2.6` release](https://github.com/vibtoolshq/LicenX/releases/tag/python-sdk-v1.2.6) remain unchanged.
+The deployed Node/VPS License Core source is frozen at [`server-prod-2026.11.16`](https://github.com/vibtoolshq/LicenX/releases/tag/server-prod-2026.11.16) (source SHA `2fb5d32976292d8ec86e88eb1b3c322e47210ae1`). At that historical freeze the separately published Python SDK `licenx==1.2.6` and its [`python-sdk-v1.2.6` release](https://github.com/vibtoolshq/LicenX/releases/tag/python-sdk-v1.2.6) remain unchanged.
 
 Read the exact evidence, SHA256 checksums, protected rollback references and **explicitly pending** full Admin Realtime/lifecycle criteria in [License Core Production Baseline](deploy/PRODUCTION_BASELINE_2026-11-16.md). This documentation freeze did not deploy a new server or republish any SDK package.

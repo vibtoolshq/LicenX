@@ -206,3 +206,11 @@ finally:
 - [`project/README.md`](README.md) — app/Admin/SDK boundaries.
 
 **FINAL FREEZE: All new LicenX-integrated apps use the literal Python `licenx.config.py`. No direct Admin JSON runtime configs. Historical JSON compatibility remains backward compatible.**
+
+## Documentation synchronization clarification (2026-12-04)
+
+For both HTTP-only and WSS-opted-in clients, a transient transport outage may retain the in-memory UI session. Only recognized transient errors can use the configured bounded grace; a TLS/signature/protocol failure pauses authorization without granting grace. Grace expiry pauses protected operations, not necessarily the UI login. A freshly verified signed heartbeat can recover authorization; only a verified terminal denial ends the session automatically. Check `is_authenticated()` / `is_valid()` before protected work, not `has_login_session()`, the tier, or a cached payload. HTTP-only `get_connection_state()` returns `HTTP_ONLY` even while authorization is paused.
+
+An active-session replacement validates the candidate first using a separate communicator. Failed validation preserves the existing session and worker. A different verified key is installed only after confirmed proof-bound release of the old slot; if release is unconfirmed, the existing UI session is retained, authorization requires signed re-verification, and candidate cleanup is best-effort. Same-key revalidation does not unbind the current device. A late reply for a changed session is rejected. A pending release from explicit logout must be reconciled before a new binding; `PREVIOUS_SESSION_LOGOUT_FAILED` (503) can block login.
+
+The original v1.2.9 release acceptance above remains historical and unchanged. GitHub server CI at cf51975542b2cec28d7c4a22a2c212a59fcd95a0 had separate Phase-05 trusted Caddy Python WSS and Phase-03 guarded Docker failures (runs 44791755044 and 44791754773). SDK publication is not complete server readiness. The current documentation-only changes do not republish artifacts.

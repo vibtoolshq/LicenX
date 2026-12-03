@@ -1,6 +1,6 @@
 # LicenX Python SDK — Configuration
 
-**Primary package:** `SDK/client/python/licenx/` (`import licenx`). Application root-এ `licenx.config.py` ব্যবহার করুন; template: [`SDK/client/python/licenx.config.py`](../licenx.config.py)। Config loader কেবল literal data parse করে; executable code চালায় না। Existing integrations-এর supported JSON config compatibility বজায় আছে।
+**Primary package:** `SDK/client/python/licenx/` (`import licenx`). Application root-এ `licenx.config.py` ব্যবহার করুন; template: [`SDK/client/python/licenx.config.py`](../licenx.config.py)। Config loader কেবল literal data parse করে; executable code চালায় না। নতুন integration-এ Python literal config বাধ্যতামূলক; Admin JSON হলো export/interchange artifact। Existing integrations-এর supported JSON config compatibility বজায় আছে।
 
 ```python
 app_config = {
@@ -47,11 +47,11 @@ Install the verified optional realtime extra with `pip install 'licenx[realtime]
 
 After a successful **signed online login**, the SDK's daemon requests a short-lived device-bound ticket, opens the validated `wss://` connection with a one-use Authorization header (never in the URL), sends `license.hello`, and only treats a bound, trusted-key-signed `license.snapshot` as connected. Signed change events cause **fresh nonce-bound HTTPS heartbeat checks**, never remote command execution or unsigned privilege grants. A healthy WSS link suppresses routine HTTP polling; disconnect resumes signed HTTP fallback and bounded jittered reconnect. Existing heartbeat's offline grace remains bounded.
 
-On an opted-in new SDK, `client.is_authenticated()` and `client.is_valid()` indicate **license authorization** and are always false after grace expires without fresh signed verification; do **not** use `has_login_session()` as an authorization gate. New `client.has_login_session()` is a **UI-only continuity hint** that remains true during a temporary outage (no plaintext session is written to disk). `client.get_connection_state()` returns `CONNECTED`, `RECONNECTING`, `HTTP_FALLBACK`, `OFFLINE_GRACE`, `PAUSED_UNVERIFIED`, or `INVALIDATED`. Optional `on_connection_state_change` callback runs on a worker thread; a PySide6 UI must marshal updates to its main GUI thread. Host app's own sending/network tasks still need Pause/Retry/Resume; changing the SDK alone cannot fix their exceptions or automatically change UI pages.
+On an opted-in new SDK, `client.is_authenticated()` and `client.is_valid()` indicate **license authorization** and are always false after grace expires without fresh signed verification; do **not** use `has_login_session()` as an authorization gate. New `client.has_login_session()` is a **UI-only continuity hint** that remains true during a temporary outage (no plaintext session is written to disk). `client.get_connection_state()` returns `CONNECTING`, `CONNECTED`, `RECONNECTING`, `HTTP_FALLBACK`, `OFFLINE_GRACE`, `PAUSED_UNVERIFIED`, or `INVALIDATED`. Optional `on_connection_state_change` callback runs on a worker thread; a PySide6 UI must marshal updates to its main GUI thread. Host app's own sending/network tasks still need Pause/Retry/Resume; changing the SDK alone cannot fix their exceptions or automatically change UI pages.
 
 Signed revoked/expired/reset/unbound denials, invalid RSA/Ed25519 signature, TLS errors and wrong App/device scope are never grace-eligible. Resuming from `PAUSED_UNVERIFIED` always requires a fresh signed HTTPS heartbeat. Logout or application exit stops the realtime daemon and existing logout/unbind behavior continues. `SDKConfig.export_to_file` omits `useWebSocket` when disabled for backwards-compatible old exports; do not deliver an opted-in new Python config to a strict old SDK parser.
 
-**Security / production limits:** SDK WS-03 uses the existing WS-02 server ticket contract and does not change it. WS-02 global/per-App switches default OFF, tickets are Node-process-local, and Cloudflare is HTTP-only. Live WSS proxy, rolling deployment and capacity verification are WS-05 gates. The server-side `keep_login_on_network_error` Boolean exists in the app/API and signed WSS snapshot, but the current Edit Application modal does not expose that separate flag. The SDK stores signed metadata, while host GUI continuity is implemented by the opted-in worker and must not be mistaken for authorization. UI-continuity changes are opt-in through this new SDK only.
+**Security / production limits:** SDK WS-03 uses the existing WS-02 server ticket contract and does not change it. WS-02 global/per-App switches default OFF, tickets are Node-process-local, and Cloudflare is HTTP-only. Live WSS proxy, rolling deployment and capacity verification are WS-05 gates. The server-side `keep_login_on_network_error` Boolean exists in the app/API and signed WSS snapshot, but the current Edit Application modal does not expose that separate flag. The SDK stores signed metadata, while host GUI continuity is implemented by the opted-in worker and must not be mistaken for authorization. WSS state labels/callbacks are opt-in; v1.2.9 HTTP-only mode also distinguishes UI continuity from authorization.
 
 ## Signed legacy Keep Login metadata (current source v1.2.9)
 
@@ -59,8 +59,8 @@ With `useWebSocket=True`, the server's `keep_login_on_network_error` Boolean is 
 
 - **OFF (metadata default):** in opted-in WSS mode, transient failure has bounded `offline_grace_seconds`; afterward `is_authenticated()` and `is_valid()` return false, `PAUSED_UNVERIFIED` is reported, but `has_login_session()` may remain true as a **non-authorizing UI hint**. The worker does not auto-clear that hint solely because this flag is false.
 - **ON:** the same current UI-hint behavior applies. A fresh nonce-bound signed HTTPS heartbeat is required to resume authorization; `has_login_session()` **never** authorizes protected operations. Neither ON nor OFF makes initial login work offline.
-- **No WSS/signed policy:** stored metadata defaults OFF and cannot grant privileges. Existing `useWebSocket=False` HTTP-only clients remain on their separate heartbeat invalidation path; do not infer their UI hint follows the opted-in WSS rules.
-- **Admin revoke/reset/expiry/bad RSA/Ed25519 signature:** always invalidates regardless of this toggle.
+- **No WSS/signed policy:** stored metadata defaults OFF and cannot grant privileges. HTTP-only mode also pauses unauthorized work without automatically clearing the UI session on unverified failure; it reports `HTTP_ONLY` rather than WSS state labels.
+- **Verified terminal revoke/reset/expiry/unbound denial:** ends the session regardless of this toggle. **Bad RSA/Ed25519 signature or TLS error:** immediately pauses authorization without treating an unverified response as terminal logout.
 
 Actual GUI persistence and background send queue pausing remain the host application's responsibility. `pip install 'licenx[realtime]'` installs the optional transport; ordinary installs do not change. No ticket/license keys are saved to disk.
 
@@ -86,7 +86,7 @@ The table is the dataclass definition in `SDK/client/python/licenx/config.py:SDK
 | `auto_save_session: bool` | `True` | Retained compatibility field; **does not override the current no-persistence implementation** |
 | `enable_background_heartbeat: bool` | `True` | Background monitoring in HTTP mode; opted-in WSS also starts monitoring |
 | `strict_online_only: bool` | `True` | Local policy metadata; initial login always performs online signed validation |
-| `useWebSocket: bool` | `False` | Opt-in WSS; requires installed `websocket-client`, enabled Node gateway and permitted scoped app |
+| `useWebSocket: bool` | `False` | Opt-in WSS; requires the `websocket-client` and `certifi` realtime extra, enabled Node gateway and permitted scoped app |
 
 ### Loader precedence and validation
 
@@ -100,3 +100,9 @@ The table is the dataclass definition in `SDK/client/python/licenx/config.py:SDK
 **Security boundary:** The presence of `public_key_pem` in a downloaded JSON file does not itself prove its trustworthiness. Compare it with an independently provisioned key/fingerprint. Neither the `auto_save_session` flag nor `has_login_session()` grants authorization; only a verified signed online response and the current bounded lease policy do.
 
 **Evidence:** `SDK/client/python/licenx/config.py:SDKConfig,from_discovered_file,from_python_file,_from_mapping,export_to_file`; `client.py:XLicenseClient.__init__`; `server.py:ServerCommunicator._build_url`; `storage.py:BackgroundLicenseWorker`; `test/test_python_config.py`, `test/test_realtime.py`. These details were statically checked against the local source; no current packaging installation or live network validation ran.
+
+## HTTP-only lifecycle (v1.2.9)
+
+For both HTTP-only and WSS-opted-in clients, a transient transport outage may retain the in-memory UI session. Only recognized transient errors can use the configured bounded grace; a TLS/signature/protocol failure pauses authorization without granting grace. Grace expiry pauses protected operations, not necessarily the UI login. A freshly verified signed heartbeat can recover authorization; only a verified terminal denial ends the session automatically. Check `is_authenticated()` / `is_valid()` before protected work, not `has_login_session()`, the tier, or a cached payload. HTTP-only `get_connection_state()` returns `HTTP_ONLY` even while authorization is paused.
+
+Use `has_login_session()` for UI continuity only. Disabling background monitoring in HTTP mode means the host must schedule signed checks itself; login alone is not continuous authorization.

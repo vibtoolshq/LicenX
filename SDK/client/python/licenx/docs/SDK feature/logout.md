@@ -13,3 +13,7 @@ When `auto_logout_on_exit=True`, the manager registers an `atexit` hook and atte
 Exit cleanup does not clear session data as a logout does, but current storage has no persisted key. A process kill, power loss, or network failure can prevent the server from receiving unbind; the server lease is the fallback, not a guarantee of immediate slot release.
 
 Disable `auto_logout_on_exit` when the host application owns signal handling and will explicitly coordinate shutdown. Do not assume a local hook runs for every termination mode.
+
+## Pending release (v1.2.9)
+
+A failed explicit release retains the original key/HWID and proof context in RAM for retry. `has_pending_release()` / `retry_pending_logout()` are maintenance interfaces; calling the facade `logout()` again reconciles the release without rebinding. A pending release blocks a new binding until confirmed. Remote logout uses proof-bound v2 only, never anonymous legacy v1. An unverified network failure is not an automatic logout.
