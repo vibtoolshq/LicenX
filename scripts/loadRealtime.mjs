@@ -19,8 +19,14 @@ const lic=n=>"ws05-lic-"+serial(n);
 const dev=n=>"ws05-dev-"+serial(n);
 const key=n=>"WS05-KEY-"+serial(n);
 const hwid=n=>"WS05-HWID-"+serial(n);
-const httpBase=mode==="proxy"?"https://localhost":"http://127.0.0.1:3000";
-const wsUrl=mode==="proxy"?"wss://localhost/api/realtime":"ws://127.0.0.1:3000/api/realtime";
+const proxyOrigin=process.env.WS05_HTTPS_ORIGIN ?? "";
+if(mode==="proxy"){
+  const match=/^https:\/\/localhost:([1-9][0-9]{3,4})$/.exec(proxyOrigin);
+  if(!match || match[0]!==proxyOrigin || Number(match[1])<1024 || Number(match[1])>65535)
+    throw new Error("WS05_HTTPS_ORIGIN must be an explicit localhost HTTPS high port");
+}
+const httpBase=mode==="proxy"?proxyOrigin:"http://127.0.0.1:3000";
+const wsUrl=mode==="proxy"?proxyOrigin.replace("https://","wss://")+"/api/realtime":"ws://127.0.0.1:3000/api/realtime";
 const publicKeyPath=process.env.WS05_PUBLIC_KEY_FILE || "/tmp/ws05-public-key.pem";
 const ca=process.env.WS05_CA_FILE?fs.readFileSync(process.env.WS05_CA_FILE):undefined;
 const tls=ca?{ca,servername:"localhost"}:{};

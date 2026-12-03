@@ -1,5 +1,9 @@
 # LicenX Project Memory
 
+## CI-WSS-RECOVERY-01 — consolidated hosted-port isolation (2026-12-04)
+
+Run 47217940973 failed installer preflight before Docker startup: the unchanged standalone guard reported TCP 80/443 occupied; no listener identity was retained. Four portability jobs, Node regression, 227 Python tests and package installation passed; previous WSS correction was not exercised. Current Phase-05 CI uses a disposable network namespace to test the original installer (free and occupied ports), a runner-only Compose override with Docker-allocated loopback bindings, and a validated explicit localhost HTTPS/WSS origin. All existing signed/TLS, replay, cross-app, backup/restore, restart and rollback gates remain. Production installer, deployment configuration, SDK/application source and v1.2.9 artifacts are unchanged. Hosted qualification pending. Phase03 47214103232 (including RSG01) and Phase04 47214103208 passed on source-equivalent parent. Private record: notes/CI-WSS-RECOVERY-01.md.
+
 ## CI-WSS-RECOVERY-01 — Phase-05 Python WSS fixture correction (2026-12-04)
 
 Run 47214103349 / job 144638897757 failed the Python trusted Caddy WSS smoke after Node 100-client, trusted proxy, replay and cross-app gates passed. Baseline a094dec74189c4006e3c5a6fce8df73204e72eaf. The legacy CI wrapper duplicated SDK sslopt and supplied no signed server-time anchor; both deterministic defects reproduced. CI smoke now uses the actual signed validation result, unmodified SDK WSS transport and disposable process CA environment for HTTPS/WSS; declared realtime certifi dependency explicitly installed. The SDK/application source, version 1.2.9, immutable artifacts and security checks remain unchanged. Hosted requalification is pending; this is not a server production GO or new SDK release. Private evidence: notes/CI-WSS-RECOVERY-01.md.

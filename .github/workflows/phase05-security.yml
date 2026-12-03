@@ -267,9 +267,94 @@ jobs:
           echo "LICENX_REALTIME_TRANSPORT_ENABLED=true" >> "$GITHUB_ENV"
 
       - name: Check Ubuntu quick-installer preflight without changing host
+        shell: bash
         run: |
+          set -euo pipefail
+          test "$GITHUB_ACTIONS" = true
+          test "$RUNNER_OS" = Linux
+          test ! -e .env && test ! -e .env.owner-setup
           bash -n scripts/install-vps.sh
-          bash scripts/install-vps.sh --check --domain localhost --email ci@example.invalid
+          # Diagnostic only: never terminate or reconfigure a host listener.
+          sudo ss -H -ltnp '( sport = :80 or sport = :443 )'
+          sudo ss -H -lunp 'sport = :443'
+          # Real installer and TCP listeners in a separate network namespace.
+          sudo unshare --net -- "$(command -v python)" - "$GITHUB_WORKSPACE" "$(readlink /proc/self/ns/net)" <<'PY'
+          import os
+          import pathlib
+          import socket
+          import subprocess
+          import sys
+
+          root = pathlib.Path(sys.argv[1])
+          assert os.readlink("/proc/self/ns/net") != sys.argv[2], "Network namespace isolation failed"
+          subprocess.run(["ip", "link", "set", "lo", "up"], check=True)
+          subprocess.run(["ss", "-H", "-ltn"], check=True, stdout=subprocess.DEVNULL)
+          env = dict(os.environ, DOCKER_HOST="unix:///var/run/docker.sock")
+          env.pop("DOCKER_CONTEXT", None)
+          command = ["bash", str(root / "scripts/install-vps.sh"), "--check",
+                     "--domain", "localhost", "--email", "ci@example.invalid"]
+
+          def verify_preflight(expected_port=None):
+              result = subprocess.run(command, cwd=root, env=env, text=True,
+                                      capture_output=True, timeout=30)
+              output = result.stdout + result.stderr
+              if expected_port is None:
+                  assert result.returncode == 0 and "port preflight passed (no changes)" in output, output
+              else:
+                  assert result.returncode == 1 and "Ports 80/443 are occupied." in output, output
+              assert not (root / ".env").exists() and not (root / ".env.owner-setup").exists()
+              print("INSTALLER_PREFLIGHT=PASS case=" +
+                    ("free" if expected_port is None else "occupied_" + str(expected_port)))
+
+          verify_preflight()
+          for port in (80, 443):
+              with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as listener:
+                  listener.bind(("127.0.0.1", port))
+                  listener.listen(1)
+                  verify_preflight(port)
+          PY
+          test ! -e .env && test ! -e .env.owner-setup
+
+      - name: Configure isolated CI-only Compose ports
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_ACTIONS" = true
+          test "$COMPOSE_PROJECT_NAME" = "licenx_ci_${GITHUB_RUN_ID}"
+          umask 077
+          port_dir="$(mktemp -d "$RUNNER_TEMP/licenx-phase05-ports.XXXXXX")"
+          override="$port_dir/compose.ci.yaml"
+          cat > "$override" <<'YAML'
+          services:
+            caddy:
+              ports: !override
+                - target: 80
+                  host_ip: 127.0.0.1
+                  protocol: tcp
+                - target: 443
+                  host_ip: 127.0.0.1
+                  protocol: tcp
+                - target: 443
+                  host_ip: 127.0.0.1
+                  protocol: udp
+          YAML
+          export COMPOSE_FILE="$GITHUB_WORKSPACE/compose.yaml:$override"
+          # Same files for all compose calls, including installer rerun.
+          {
+            echo "COMPOSE_FILE=$COMPOSE_FILE"
+            echo "WS05_CI_PORT_DIR=$port_dir"
+          } >> "$GITHUB_ENV"
+          # Validate effective model without printing credentials/config.
+          docker compose --profile standalone-https config --format json | python -c '
+          import json, sys
+          services = json.load(sys.stdin)["services"]
+          ports = services["caddy"]["ports"]
+          assert len(ports) == 3
+          assert {(p["target"], p.get("protocol", "tcp")) for p in ports} == {(80, "tcp"), (443, "tcp"), (443, "udp")}
+          assert all(p.get("host_ip") == "127.0.0.1" and p.get("published") in (None, "", "0", 0) for p in ports)
+          assert not services["app"].get("ports") and not services["postgres"].get("ports")
+          print("CI_LOOPBACK_COMPOSE_MODEL=PASS")
+          '
 
       - name: Verify Docker and Compose and validate config
         shell: bash
@@ -284,6 +369,14 @@ jobs:
         run: |
           set -euo pipefail
           docker compose --profile standalone-https up --detach --build --wait --wait-timeout 180
+          for mapping in "tcp 80" "tcp 443" "udp 443"; do
+            read -r protocol target <<< "$mapping"
+            binding="$(docker compose --profile standalone-https port --protocol "$protocol" caddy "$target")"
+            [[ "$binding" =~ ^127\.0\.0\.1:([1-9][0-9]{3,4})$ ]]
+            port="${BASH_REMATCH[1]}"
+            (( port >= 1024 && port <= 65535 ))
+          done
+          echo "CI_LOOPBACK_PORT_BINDINGS=PASS"
 
       - name: Verify production API, static UI and SDK routes
         shell: bash
@@ -439,18 +532,28 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          # Localhost uses Caddy's disposable local CA. -k is CI-only, never production guidance.
-          curl --insecure --silent --show-error --fail --retry 15 --retry-delay 2 --retry-all-errors \
-            https://localhost/api/ready | grep -q '"status":"ready"'
-          curl --insecure --silent --show-error --fail \
-            https://localhost/ | grep -q 'id="root"'
-          echo "PASS local HTTPS reverse proxy and SPA"
+          binding="$(docker compose --profile standalone-https port --protocol tcp caddy 443)"
+          [[ "$binding" =~ ^127\.0\.0\.1:([1-9][0-9]{3,4})$ ]]
+          port="${BASH_REMATCH[1]}"
+          (( port >= 1024 && port <= 65535 ))
+          export WS05_HTTPS_ORIGIN="https://localhost:$port"
+          echo "WS05_HTTPS_ORIGIN=$WS05_HTTPS_ORIGIN" >> "$GITHUB_ENV"
+          docker compose cp caddy:/data/caddy/pki/authorities/local/root.crt "$RUNNER_TEMP/ws05-caddy-ca.pem"
+          curl --cacert "$RUNNER_TEMP/ws05-caddy-ca.pem" --silent --show-error --fail --retry 15 --retry-delay 2 --retry-all-errors \
+            "$WS05_HTTPS_ORIGIN/api/ready" | grep -q '"status":"ready"'
+          curl --cacert "$RUNNER_TEMP/ws05-caddy-ca.pem" --silent --show-error --fail \
+            "$WS05_HTTPS_ORIGIN/" | grep -q 'id="root"'
+          echo "PASS local HTTPS reverse proxy and SPA (trusted CA, isolated port)"
 
       - name: Verify synthetic WSS through trusted Caddy and bounded 100-client load
         shell: bash
         run: |
           set -euo pipefail
           # Explicit CI isolation: scripts reject ordinary host/customer use.
+          [[ "$WS05_HTTPS_ORIGIN" =~ ^https://localhost:([1-9][0-9]{3,4})$ ]]
+          port="${BASH_REMATCH[1]}"
+          (( port >= 1024 && port <= 65535 ))
+          test "$(docker compose --profile standalone-https port --protocol tcp caddy 443)" = "127.0.0.1:$port"
           docker compose exec -T -e GITHUB_ACTIONS=true -e WS05_CI_RUN=1 -e WS05_MODE=stage -e WS05_CLIENTS=100 app node --input-type=module - < scripts/loadRealtime.mjs
           docker compose exec -T -e GITHUB_ACTIONS=true -e WS05_CI_RUN=1 -e WS05_MODE=direct -e WS05_CLIENTS=100 app node --input-type=module - < scripts/loadRealtime.mjs
           docker compose cp app:/tmp/ws05-public-key.pem "$RUNNER_TEMP/ws05-public-key.pem"
@@ -461,6 +564,7 @@ jobs:
           # New ticket and signed snapshot must work after an actual restart.
           docker compose restart app
           docker compose --profile standalone-https up --detach --wait --wait-timeout 90 app
+          test "$(docker compose --profile standalone-https port --protocol tcp caddy 443)" = "127.0.0.1:$port"
           WS05_CI_RUN=1 WS05_MODE=proxy WS05_CLIENTS=1 WS05_PUBLIC_KEY_FILE="$RUNNER_TEMP/ws05-public-key.pem" WS05_CA_FILE="$RUNNER_TEMP/ws05-caddy-ca.pem" NODE_EXTRA_CA_CERTS="$RUNNER_TEMP/ws05-caddy-ca.pem" node scripts/loadRealtime.mjs
           # Rollback exercise: remove the gateway without changing customer data/SDKs.
           LICENX_REALTIME_TRANSPORT_ENABLED=false docker compose --profile standalone-https up --detach --no-deps --force-recreate --wait --wait-timeout 90 app
@@ -498,10 +602,27 @@ jobs:
         shell: bash
         run: |
           docker compose --profile standalone-https ps || true
+          sudo ss -H -ltnp '( sport = :80 or sport = :443 )' || true
+          sudo ss -H -lunp 'sport = :443' || true
           # Do not dump app/DB logs or expanded Compose secrets to public workflow output.
 
       - name: Remove disposable runner-only resources
         if: always()
         shell: bash
         run: |
-          docker compose --profile standalone-https down --volumes --remove-orphans || true
+          set -euo pipefail
+          if [[ -n "${WS05_CI_PORT_DIR:-}" ]]; then
+            test "$COMPOSE_PROJECT_NAME" = "licenx_ci_${GITHUB_RUN_ID}"
+            [[ "$WS05_CI_PORT_DIR" == "$RUNNER_TEMP"/licenx-phase05-ports.* ]]
+            docker compose --profile standalone-https down --volumes --remove-orphans
+            test -z "$(docker ps -aq --filter "label=com.docker.compose.project=$COMPOSE_PROJECT_NAME")"
+            test -z "$(docker volume ls -q --filter "label=com.docker.compose.project=$COMPOSE_PROJECT_NAME")"
+            test -z "$(docker network ls -q --filter "label=com.docker.compose.project=$COMPOSE_PROJECT_NAME")"
+            rm -f -- "$WS05_CI_PORT_DIR/compose.ci.yaml"
+            rmdir -- "$WS05_CI_PORT_DIR"
+            rm -f -- "$RUNNER_TEMP/ws05-caddy-ca.pem" "$RUNNER_TEMP/ws05-public-key.pem"
+            rm -f -- .env .env.owner-setup
+            echo "CI_OWNED_RESOURCES_CLEANUP=PASS"
+          else
+            echo "CI_OWNED_RESOURCES_CLEANUP=NO_STACK_CREATED"
+          fi

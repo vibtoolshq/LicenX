@@ -1,6 +1,7 @@
 """WS-05 disposable CI-only real Python SDK WSS smoke. Never against live VPS."""
 import os
 import pathlib
+import re
 import time
 
 if os.environ.get("WS05_CI_RUN") != "1" or os.environ.get("GITHUB_ACTIONS") != "true":
@@ -20,9 +21,15 @@ for variable in ("SSL_CERT_FILE", "REQUESTS_CA_BUNDLE"):
         "WS05 CI CA is not configured for " + variable
     )
 
+origin = os.environ.get("WS05_HTTPS_ORIGIN", "")
+match = re.fullmatch(r"https://localhost:([1-9][0-9]{3,4})", origin)
+assert match is not None and 1024 <= int(match.group(1)) <= 65535, (
+    "WS05_HTTPS_ORIGIN must be an explicit localhost HTTPS high port"
+)
+
 config = SDKConfig(
     app_name="ws05-ci-app",
-    server_url="https://localhost",
+    server_url=origin,
     public_key_pem=public_key,
     app_version="1.0.0",
     useWebSocket=True,
