@@ -4,7 +4,7 @@ LicenX's supported self-hosted mode uses Docker Compose, PostgreSQL and Node/Exp
 
 ## Prerequisites
 
-Ubuntu host, Docker Engine and Docker Compose, correctly configured DNS, domain ownership, HTTPS access and enough storage for PostgreSQL/backup files. For standalone HTTPS, public ports 80/443 must be available.
+Ubuntu 24.04 LTS (the installer rejects other versions), Git, OpenSSL, Docker Engine and Docker Compose, correctly configured DNS, domain ownership, HTTPS access and enough storage for PostgreSQL/backup files. For standalone HTTPS, public ports 80/443 must be available.
 
 ## Review and preflight
 
@@ -25,7 +25,7 @@ Run **only the chosen mode** after inspecting its preflight output:
 bash scripts/install-vps.sh --mode standalone --domain license.example.com --email admin@example.com
 ```
 
-For an existing proxy use `--mode existing-proxy` instead. In that mode the installer uses a loopback HTTP listener (documented default `127.0.0.1:13001`) and does not configure your DNS/proxy/TLS.
+For an existing proxy use `--mode existing-proxy` instead. In that mode the installer uses a loopback HTTP listener (default `127.0.0.1:13001`; choose an unused `--host-port` from 1024–65535 if needed) and does not configure your DNS/proxy/TLS.
 
 ## First administrator
 
@@ -42,6 +42,6 @@ A successful readiness response has `status: "ready"`. `/api/health` reports liv
 
 ## Updating an existing installation
 
-Check the currently deployed source, available disk, a **restorable** off-host backup and an identified rollback image **before** an approved update. Use safe fast-forward source synchronization and **app-only** Compose build/recreate; retain PostgreSQL/Caddy state, volumes, TLS state and private environment files. Never run `docker compose down -v` in production.
+Check the currently deployed source, available disk, a **restorable** off-host backup and an identified rollback image **before** an approved update. Use approved exact-SHA fast-forward synchronization. For standalone Caddy, guarded `scripts/release-app-only.sh --check --sha FULL_40_HEX_SHA` verifies the checkout and service state; apply needs explicit operator approval and recovery confirmation. Existing-proxy mode requires its own reviewed app-only procedure. Retain PostgreSQL/proxy state, volumes, TLS state and private environment files. Never run `docker compose down -v` in production.
 
-**Source:** `README.md:31-82`, `scripts/install-vps.sh`, `compose.yaml`, `server.ts:33-53`, `src/server/bootstrap.ts`. [Deployment architecture](../dev/building-packaging.md).
+**Source:** `README.md`, `scripts/install-vps.sh`, `compose.yaml`, `server.ts:33-53`, `src/server/bootstrap.ts`. [Deployment architecture](../dev/building-packaging.md).

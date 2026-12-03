@@ -24,11 +24,14 @@ The Node server mounts `apiRouter` under **`/api`**; it also retains a compatibi
 | PATCH, DELETE | `/api/apps/:id` | Admin session |
 | POST | `/api/apps/bulk-action` | Admin session |
 | GET | `/api/apps/:id/config` | Admin session |
+| GET, POST | `/api/license-groups` | Admin session; list/create organizational labels |
+| PATCH, DELETE | `/api/license-groups/:id` | Admin session; rename/archive, not hard deletion |
 | GET, POST | `/api/licenses` | Admin session |
 | POST | `/api/licenses/bulk` | Admin session |
 | PATCH, DELETE | `/api/licenses/:id` | Admin session |
 | POST | `/api/licenses/bulk-action` | Admin session |
 | GET, DELETE | `/api/licenses/:id/devices` | Admin session |
+| GET | `/api/licenses/:id/device-stats` | Admin session; private statistics readout |
 | GET, DELETE | `/api/devices` and `/api/devices/:id` respectively | Admin session |
 | GET | `/api/stats`, `/api/logs` | Admin session |
 | DELETE | `/api/logs` | Admin session |
@@ -41,18 +44,26 @@ The Node server mounts `apiRouter` under **`/api`**; it also retains a compatibi
 | GET | `/api/v1/public-key` | Public verification key (no private key) |
 | POST | `/api/v1/license/validate` | SDK/client; signed validation, may bind device |
 | POST | `/api/v1/license/ping` | SDK/client; active heartbeat |
-| POST | `/api/v1/license/logout` | SDK/client; device release |
-| POST | `/api/v1/license/deactivate` | Compatibility alias for logout path |
-| POST | `/api/v2/license/logout` | Newer logout request contract |
+| POST | `/api/v2/license/logout` | Single-use proof-bound Bearer; releases only the claimed active device |
+| POST | `/api/v1/license/logout`, `/api/v1/license/deactivate` | Legacy refusal: 403 `LOGOUT_PROOF_REQUIRED`; no binding mutation |
+| POST | `/api/v1/device/stats` | Report-only Bearer; explicit opt-in latest per-device snapshot |
 | POST | `/api/v1/user/license/check` | Public portal; can mark expired status |
 | POST | `/api/v1/user/control/open` | Public key + PIN; device inspection |
 | POST | `/api/v1/user/control/reset` | Public key + PIN; mutates bindings |
 | POST | `/api/v1/public/license/check` | Approved backend only; read-only membership, quotas |
 | GET | `/api/sdk/download/python` | Maintained Python SDK archive |
 
+### License groups and device statistics
+
+`POST /api/license-groups` and `PATCH /api/license-groups/:id` accept `{name}` (normalized 1–80 characters, duplicate names 409). `DELETE` archives the group; `GET /api/licenses?group_id=unassigned` filters unassigned rows, or use the group ID. `POST /api/licenses/bulk` accepts optional `group_id` only for an existing active group. Group labels do not grant app permissions.
+
+`POST /api/v1/device/stats` accepts exactly `{"stats": {...}}` plus a report-only `Authorization: Bearer` token issued through signed opt-in validation. The flat object has 1–40 labels, scalar values, max 4096 UTF-8 JSON bytes; labels and values are bounded and secret-like labels rejected. Success is HTTP 202 `STATS_ACCEPTED`. `GET /api/licenses/:id/device-stats` returns `{devices: [...]}` with `device_id`, `stats`, `reported_at`, `active` for at most 500 snapshots, without the report token. See `src/server/deviceStats.ts`.
+
+For v2 logout the SDK obtains a one-use device-bound proof in nonce-bound signed validation/heartbeat, sends it as Bearer to `/api/v2/license/logout`, and checks `success`. No legacy fallback or release based on license key and HWID alone. See `src/server/realtime/logoutProof.ts` and [SDK API](../../SDK/client/python/docs/API_REFERENCE.md).
+
 ### Verified public self-service examples
 
-The browser sends the license key as `license_key` for quick status; successful response includes `status`, `device_limit`, `active_device_count`. A control-open request adds `pin`; successful response includes `license` and `devices`. **Do not send real keys/PINs in untrusted demos**. Server evidence `src/server/api.ts:1768-2058`.
+The browser sends the license key as `license_key` for quick status; successful response includes `status`, `device_limit`, `active_device_count`. A control-open request adds `pin`; successful response includes `license` and `devices`. **Do not send real keys/PINs in untrusted demos**. Server evidence `src/server/api.ts`.
 
 Restricted partner request is `POST /api/v1/public/license/check` with JSON `{"license_key":"TEST-KEY"}`, an active **private** `Authorization: Bearer` credential, and `X-Licenx-Tool-Origin` matching a registered HTTPS origin. Browser `Origin` is rejected. Treat this as a backend-only integration, never a public webpage example.
 

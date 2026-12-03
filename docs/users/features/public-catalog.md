@@ -16,4 +16,4 @@ In `/vcon/public-tools`, add/edit tool name, short description, HTTPS URL, optio
 
 The public GET only includes enabled entries; admin GET includes disabled entries. Site Settings Save deliberately strips reserved `publicNavigation`/`publicTools` fields from its editable projection.
 
-**Source:** `src/components/PublicNavMenuTab.tsx`, `PublicToolsTab.tsx`, `PublicHeader.tsx`, `PublicToolsPage.tsx`, `src/server/publicCatalog.ts:15-258`, `src/server/api.ts:3168-3285`.
+**Source:** `src/components/PublicNavMenuTab.tsx`, `PublicToolsTab.tsx`, `PublicHeader.tsx`, `PublicToolsPage.tsx`, `src/server/publicCatalog.ts:15-258`, `src/server/api.ts`.

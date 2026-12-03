@@ -5,6 +5,8 @@
 | **Application / app scope** | Registered client product to which a license may be bound; identified by an app slug/ID |
 | **License key** | Credential validated by the licensing service; not the user's admin password |
 | **Security PIN** | Separate four-digit code used for public device-control operations |
+| **License Group** | Optional administrator label for bulk-issued licenses and filtering, not a tenant or app permission |
+| **App Statistics** | Explicit client-reported latest per-device values, not authorization or heartbeat evidence |
 | **HWID** | Client device fingerprint identifier, used for binding and device limits |
 | **Device binding** | Association of licensed key/device, managed by transactional server policy |
 | **Lease** | Maximum trust interval for an authenticated licensed device between permitted updates |
@@ -21,7 +23,7 @@
 | **Recovery key** | Sensitive 32-byte key that must be protected off-host |
 | **Admin WSS** | Optional authenticated admin WebSocket update channel |
 | **SocketCore** | Separate optional ticketed realtime license/session transport |
-| **HF-01** | Site Settings Save compatibility hotfix; deployed app-only at the last recorded acceptance |
+| **HF-01** | Site Settings Save compatibility hotfix; historical app-only Site Settings acceptance |
 | **Scope Lock** | Approved boundary of files, behavior, tests and environments for a specific task |
 | **Production accepted** | Observed acceptance within stated test scope, not universal proof of all functions |
 | **Private notes** | Locally ignored `notes/` forensic/progress artifacts, never part of public Git documentation |

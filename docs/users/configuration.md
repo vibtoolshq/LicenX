@@ -18,4 +18,4 @@ The **Public → Nav Menu** and **Public → Tools** tabs maintain versioned pub
 
 Environment names, defaults and feature gates are in [Configuration reference](../reference/configuration-reference.md). Do not copy a populated `.env` into documentation or Git. `README.md`, `.env.example`, `deploy/env.vps.example`, `compose.yaml` and `src/server/db.ts` are implementation evidence.
 
-**Source:** `src/components/SiteSettingsTab.tsx`, `src/components/SettingsTab.tsx`, `src/types.ts:304-345`, `src/server/publicCatalog.ts:185-257`.
+**Source:** `src/components/SiteSettingsTab.tsx`, `src/components/SettingsTab.tsx`, `src/types.ts`, `src/server/publicCatalog.ts:185-257`.

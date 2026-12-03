@@ -20,4 +20,4 @@ The sidebar organizes **License Engine**, **Client Integration**, **Administrati
 
 The public portal supports a status check with a license key and a separate PIN-protected device control. These have different validation and security implications. See [Public portal](features/public-portal.md).
 
-**Evidence:** `src/components/SetupModal.tsx:15-55`, `src/server/bootstrap.ts`, `src/server/api.ts:247-389`, `src/App.tsx:30-140`, `src/components/Sidebar.tsx:80-200`.
+**Evidence:** `src/components/SetupModal.tsx:15-55`, `src/server/bootstrap.ts`, `src/server/api.ts`, `src/App.tsx:30-140`, `src/components/Sidebar.tsx:80-200`.

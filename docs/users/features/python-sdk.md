@@ -40,7 +40,7 @@ finally:
 
 Optional realtime is gated by server policy and client opt-in. Network-unavailable “keep login” hints never authorize previously unverified licensed operations. Do not assume that a successful source test is a live deployment acceptance.
 
-**Source:** `SDK/client/python/licenx/client.py:15-320`, `config.py`, `login.py`, `offline.py`, `realtime.py`, `README.md`, `SDK/client/python/docs/`, `src/server/api.ts:2091-2790`.
+**Source:** `SDK/client/python/licenx/client.py`, `config.py`, `login.py`, `offline.py`, `realtime.py`, `README.md`, `SDK/client/python/docs/`, `src/server/api.ts`.
 
 For both HTTP-only and WSS-opted-in clients, a transient transport outage may retain the in-memory UI session. Only recognized transient errors can use the configured bounded grace; a TLS/signature/protocol failure pauses authorization without granting grace. Grace expiry pauses protected operations, not necessarily the UI login. A freshly verified signed heartbeat can recover authorization; only a verified terminal denial ends the session automatically. Check `is_authenticated()` / `is_valid()` before protected work, not `has_login_session()`, the tier, or a cached payload. HTTP-only `get_connection_state()` returns `HTTP_ONLY` even while authorization is paused.
 
@@ -48,4 +48,4 @@ The realtime extra declares `websocket-client>=1.7,<2` and `certifi>=2024.2.2`. 
 
 An active-session replacement validates the candidate first using a separate communicator. Failed validation preserves the existing session and worker. A different verified key is installed only after confirmed proof-bound release of the old slot; if release is unconfirmed, the existing UI session is retained, authorization requires signed re-verification, and candidate cleanup is best-effort. Same-key revalidation does not unbind the current device. A late reply for a changed session is rejected. A pending release from explicit logout must be reconciled before a new binding; `PREVIOUS_SESSION_LOGOUT_FAILED` (503) can block login.
 
-See [current SDK API reference](../../../SDK/client/python/docs/API_REFERENCE.md) for all facade methods including opt-in `report_stats()`.
+See [current SDK API reference](../../../SDK/client/python/docs/API_REFERENCE.md) for all facade methods including explicit opt-in `report_stats()`. Reports use a separate signed report-only capability; display them under [Manage Devices → App Statistics](devices-monitoring.md), not as a licensing signal. Legacy v1 logout/deactivate returns 403 `LOGOUT_PROOF_REQUIRED`; current SDK does not fall back to anonymous release.

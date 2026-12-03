@@ -3,9 +3,9 @@
 ## Distribute licensed software
 
 1. Administrator creates an **Application** (`/vcon/apps`) with its app slug and minimum supported version.
-2. Issue a license from **License Keys** (`/vcon/licenses`) with app scope, tier, validity and device limit.
+2. Issue a license from **License Keys** (`/vcon/licenses`) with app scope, tier, validity and device limit. For grouped bulk issuance, select an active organizational Group.
 3. Deliver the license key and user-control PIN securely. The client application uses the trusted primary Python SDK configuration and performs signed login.
-4. View bindings in **HWID Locks** or **Live Monitor**. Admin may edit license status or explicitly unbind a device. Do not test with real client keys accidentally.
+4. View bindings in **HWID Locks** or **Live Monitor**. The license-scoped Manage Devices panel also shows optional App Statistics when the client explicitly reports them. Admin may edit license status or explicitly unbind a device. Do not test with real client keys accidentally.
 5. License holder checks status or resets slots from the [Public portal](features/public-portal.md) when enabled.
 
 ## Publish an external tool

@@ -57,17 +57,21 @@
 
 ## Coverage and safety
 
-- [Feature audit matrix](reference/audit-coverage.md): **26 source-backed feature groups** with paths and guide references.
+- [Feature audit matrix](reference/audit-coverage.md): 26 original source-backed groups plus two current supplemental groups (28 in the updated taxonomy), with paths and guide references.
 - [Source inventory](reference/source-inventory.md): workspace source/config and external-document content inspection counts and exclusions.
 - [API route inventory](reference/api-route-inventory.md): handler declarations from source; review actual auth policies before use.
 - [Documentation reconciliation](reference/documentation-reconciliation.md): verified old-document conflicts, with out-of-scope files left intact.
 - The suite does not contain production secrets or private notes/ material. No Git operation, build, runtime change or production deployment was performed by the documentation workflow.
 
 
-## Final validation summary
+## Original validation summary (2026-11-18)
 
 - Source inventory: 250 non-generated eligible files, 241 text/config content reads, 208 code/config entries and 29 previously existing non-private document entries.
 - API route index: 84 literal HTTP handler declarations plus dynamically registered and array routes documented separately.
 - Feature coverage: 26 source-reachable product groups with guide and implementation references.
 - Local navigation: 172 links checked, no broken relative paths in the pre-final pass. Source reference sampling: 51 unique paths checked, zero unresolved (one deliberately removed SDK path is documented as **absent**, not treated as an implementation dependency).
 - **Not claimed:** complete branch coverage, executing setup/install commands, full live SDK activation, production backup restore, current optional WebSocket enablement, Cloudflare runtime parity, or fresh Git verification.
+
+## Current reconciliation (2026-12-04)
+
+All 39 existing `docs/` Markdown paths and navigation are preserved. The [route inventory](reference/api-route-inventory.md) refreshes literal declarations and line numbers, with dynamic/array routes separate. The [coverage supplement](reference/audit-coverage.md) and [source delta](reference/source-inventory.md) retain historical evidence while identifying current additions. [Phase-05 run #47222451367](https://github.com/vibtoolshq/LicenX/actions/runs/47222451367) passed isolated technical acceptance, not a production deployment.

@@ -1,10 +1,10 @@
 # Forensic audit coverage and verification report
 
-**Product:** LicenX — browser licensing admin, self-service, Node/PostgreSQL server and maintained Python `licenx` SDK. **Audit method:** read-only workspace inventory and source-content scan, detailed targeted handler/UI/schema tracing, documentation generation, relative-link/path checks. **No Git commands, application source edits, production changes, installer execution or destructive operations were used.**
+**Product:** LicenX — browser licensing admin, self-service, Node/PostgreSQL server and maintained Python `licenx` SDK. **Original audit (2026-11-18) method:** read-only workspace inventory and source-content scan, detailed targeted handler/UI/schema tracing, documentation generation, relative-link/path checks. **No Git commands, application source edits, production changes, installer execution or destructive operations were used.**
 
 ## Coverage matrix
 
-The table defines **26 implemented feature groups** for audit reporting. “Implemented” refers to source-reachable UI/handler/service; optional runtime gates and live acceptance are listed separately.
+The original table defines **26 implemented feature groups**. Its line numbers are historical; use the refreshed [API route inventory](api-route-inventory.md) for current handler locations. “Implemented” refers to source-reachable UI/handler/service; optional runtime gates and live acceptance are listed separately.
 
 | # | Feature group | Implementation evidence | Documentation |
 | ---: | --- | --- | --- |
@@ -35,9 +35,18 @@ The table defines **26 implemented feature groups** for audit reporting. “Impl
 | 25 | Optional authenticated admin WSS | `realtime/adminGateway.ts`; `adminEventBridge.ts` | [Realtime](../users/features/realtime.md) |
 | 26 | Primary Python client SDK | `SDK/client/python/licenx/client.py`; `config.py` | [Python SDK](../users/features/python-sdk.md) |
 
+## Current feature supplement — 2026-12-04
+
+| # | Feature group | Implementation evidence | Documentation |
+| ---: | --- | --- | --- |
+| 27 | License Groups | `src/components/LicenseGroupsDialog.tsx`, `src/server/api.ts`, migration 6 | [License administration](../users/features/licenses-applications.md) |
+| 28 | Opt-in per-device App Statistics | `src/server/deviceStats.ts`, `ManageDevicesModal.tsx`, migration 7, SDK `report_stats()` | [Devices](../users/features/devices-monitoring.md), [API](../dev/api-reference.md) |
+
+Existing groups now also include proof-bound v2 logout, v3 archive compatibility and guarded app-only revision provenance. On 2026-12-04, [Phase-05 run #47222451367](https://github.com/vibtoolshq/LicenX/actions/runs/47222451367) passed at source `aee51b1a9cd717fbcf656575a6c06d307877fc03`: five applicable jobs, no failures. Node 236 PASS / 7 SKIPPED (243 total), Python 227/227 PASS; installer free/occupied ports, actual isolated Compose bindings, trusted HTTPS/WSS, Python signed login, 100 direct concurrent clients, one proxied client before/after restart, signed HTTP-only rollback, SQL/storage restore, persistence and cleanup passed. This is isolated CI, not live production or sustained/proxied 100-client capacity.
+
 ## Distinction by status
 
-- **Implemented in current source:** all 26 groups above have reachable modules/handlers. Their exact operating conditions vary; no universal production PASS is implied.
+- **Implemented in current source:** the 26 original groups and two supplemental groups have reachable modules/handlers. Their exact operating conditions vary; no universal production PASS is implied.
 - **Gated / partially operational without configuration:** Node/PostgreSQL backup needs local storage and recoverable key; R2 requires external credentials; optional realtime needs server and app policy flags; restricted partner API needs enabled global policy and approved domain.
 - **Not a verified built-in product feature:** payment checkout, auto-sync of cross-IDE chat histories, unattended live license activation test.
 - **Historic/deprecated path:** `SDK/x_license_python/` is not part of the currently inspected source tree; legacy docs are retained as history outside `docs/`.

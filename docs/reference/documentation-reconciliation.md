@@ -19,3 +19,7 @@ The audit compared the current implementation and available existing docs (`READ
 For every new documentation edit, trace code/data contracts before updating descriptions. If a product defect, stale button label, unsafe policy or misleading external README appears, report it with evidence. Modifying product source, root README, SDK release notes or `MEMORY.md` is outside **this task's strict `docs/` write scope**. No out-of-scope files were changed.
 
 **Scope qualifier:** Not every historical SDK feature audit or deployment snapshot was manually reconciled line by line. The linked [source inventory](source-inventory.md) machine-read these files; targeted human reconciliation focused on active code/docs conflicts. Unexamined claims must not be treated as confirmed.
+
+## Current reconciliation — 2026-12-04
+
+The preceding table and scope describe the original audit. The root npm manifest now uses private `licenx` 0.0.5; the previously stale Public Tools publishing message was corrected in source. Current SDK remains 1.2.9. Current guides distinguish proof-bound v2 logout from legacy 403 refusal, groups/statistics and migrations 6/7, and v3 backup with recognized legacy restore. See [Coverage](audit-coverage.md) and [Known limitations](known-limitations.md).

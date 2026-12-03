@@ -18,4 +18,4 @@ Choose the reset action only if you intend to sign out active devices. `POST /ap
 
 The site header can show configured navigation links and a Buy License CTA; LicenX's UI **does not implement an end-to-end payment checkout** in the inspected scope. CTA points to an admin-configured URL or can be disabled when the URL is `#`.
 
-**Source:** `src/components/LandingPage.tsx:183-238`, `PublicHeader.tsx`, `src/server/api.ts:1768-2060`, `src/server/publicAccessSettings.ts`.
+**Source:** `src/components/LandingPage.tsx:183-238`, `PublicHeader.tsx`, `src/server/api.ts`, `src/server/publicAccessSettings.ts`.

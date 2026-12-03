@@ -55,9 +55,11 @@ finally:
 1. Admin app slug/version policy সেট করেন এবং license তৈরি করেন।
 2. Client app `/api/v1/license/validate`-এ license key, app identifier/version, HWID এবং nonce দেয়; server scope/status/device limit যাচাই করে এবং signed response পাঠায়।
 3. SDK trusted public key দিয়ে signature/identity/challenge যাচাই করে। কোনো যাচাই ব্যর্থ হলে access deny হয়।
-4. Successful login-এর পর heartbeat device lease ধরে রাখে; explicit logout device slot release করার চেষ্টা করে।
+4. Successful login-এর পর heartbeat device lease ধরে রাখে; explicit logout signed-session v2 proof (`POST /api/v2/license/logout`) দিয়ে device slot release করার চেষ্টা করে। Legacy v1 logout/deactivate 403 `LOGOUT_PROOF_REQUIRED` দেয়।
 5. Suspended/revoked/expired license এবং inactive parent app-এর ক্ষেত্রে authorization ব্যর্থ হয়। Temporary network outage-এর grace কেবল configured policy অনুযায়ী; offline login সমর্থিত নয়।
 6. Customer PIN শুধু অনুমোদিত self-service device-control/reset flow-তে ব্যবহৃত হয়।
+
+License Groups শুধু Admin-এর organizational label; active Group দিয়ে bulk issue ও filter করা যায়, archive করলে পুরোনো license assignment অক্ষত থাকে। App Statistics explicit SDK `report_stats()`-এর report-only data; Manage Devices-এ দেখা যায়, authorization নয়। বিস্তারিত [License Groups](../docs/users/features/licenses-applications.md) ও [Device Statistics](../docs/users/features/devices-monitoring.md)।
 
 ## Endpoint and source map
 

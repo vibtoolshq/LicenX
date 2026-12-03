@@ -22,9 +22,10 @@
 - Production scale/latency, public-domain realtime WSS, Cloudflare live deployment parity, every state and error branch.
 - Running a fresh installation using these docs, full suite test execution, or CI reruns.
 
-## Observed documentation debt (outside this task's write scope)
+## Current technical acceptance and remaining gates
 
-- Historical `MEMORY.md` sections refer to a deleted reference SDK and earlier NO-GO/NOT_DEPLOYED states. Its leading 2026-11-18 snapshot supersedes them. This docs suite documents the maintained SDK and last accepted HF-01 production state.
-- Historical UI text in some modules references a pre-publishing phase even though `PublicToolsPage` is present. Product UI text is **not** modified by documentation-only work; track separately if owner wants a correction.
+On 2026-12-04, [Phase-05 run #47222451367](https://github.com/vibtoolshq/LicenX/actions/runs/47222451367) passed at source `aee51b1a9cd717fbcf656575a6c06d307877fc03`: five applicable jobs, no failures. Node 236 PASS / 7 SKIPPED (243 total), Python 227/227 PASS; installer free/occupied ports, actual isolated Compose bindings, trusted HTTPS/WSS, Python signed login, 100 direct concurrent clients, one proxied client before/after restart, signed HTTP-only rollback, SQL/storage restore, persistence and cleanup passed. This is isolated CI, not live production or sustained/proxied 100-client capacity.
+
+November 16 License Core release and November 20 RSG-01 VPS app-only acceptance are historical operator evidence, not current image/flag inspection. Remaining deployment gates: live dedicated noncustomer signed lifecycle (including v2 logout and slot release), independent offsite restore and signing-key continuity, applicable Admin Realtime browser/staging and WSS capacity/TLS qualification, historical credential remediation evidence, SocketCore redistribution authorization, and Cloudflare parity if active. The earlier stale public-tools publishing message was corrected in source. See current MEMORY.md; older entries remain historical.
 
 See [Reconciliation](documentation-reconciliation.md), [Coverage](audit-coverage.md), and the source paths cited in relevant feature guides.

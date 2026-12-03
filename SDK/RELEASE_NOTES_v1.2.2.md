@@ -1,4 +1,4 @@
-> Historical release note: preserve original version-specific claims. Current app integrations use SDK/client/python/licenx/ (import licenx); SDK/x_license_python/ is reference-only.
+> Historical release note: preserve original version-specific claims. Current app integrations use SDK/client/python/licenx/ (import licenx); The old SDK/x_license_python/ source tree is absent from the current checkout.
 
 > **Historical release note.** Current supported release: `licenx==1.2.9` ([GitHub release](https://github.com/vibtoolshq/LicenX/releases/tag/python-sdk-v1.2.9) and [PyPI](https://pypi.org/project/licenx/1.2.9/), published 2026-11-20). The version-specific narrative below is retained; it is not a current integration guide.
 
@@ -16,7 +16,7 @@ This patch release strengthens login cleanup, session replacement, heartbeat con
 
 ## Compatibility
 
-No existing public SDK exports were removed. Offline grace is disabled by default, preserving fail-closed behavior unless an administrator explicitly configures it. The exact v1.2.2 commit passed the hosted release workflow and was published at [Python SDK v1.2.2](https://github.com/vibtools/LicenX/releases/tag/python-sdk-v1.2.2). Staging and production verification have not been performed.
+No existing public SDK exports were removed. Offline grace is disabled by default, preserving fail-closed behavior unless an administrator explicitly configures it. The exact v1.2.2 commit passed the hosted release workflow and was published at Python SDK v1.2.2 (historical release URL `https://github.com/vibtools/LicenX/releases/tag/python-sdk-v1.2.2`; unavailable in GitHub release lookup on 2026-12-04). Staging and production verification have not been performed.
 
 ---
 
@@ -34,4 +34,4 @@ No existing public SDK exports were removed. Offline grace is disabled by defaul
 
 ## সামঞ্জস্য ও যাচাইকরণ
 
-বিদ্যমান public SDK export সরানো হয়নি। Offline grace default-এ বন্ধ, তাই administrator চালু না করলে fail-closed আচরণ অপরিবর্তিত থাকে। v1.2.2-এর exact commit hosted release workflow pass করে [প্রকাশিত হয়েছে](https://github.com/vibtools/LicenX/releases/tag/python-sdk-v1.2.2)। Staging বা production verification করা হয়নি।
+বিদ্যমান public SDK export সরানো হয়নি। Offline grace default-এ বন্ধ, তাই administrator চালু না করলে fail-closed আচরণ অপরিবর্তিত থাকে। v1.2.2-এর exact commit hosted release workflow pass করে প্রকাশিত হয়েছিল (ঐতিহাসিক release URL `https://github.com/vibtools/LicenX/releases/tag/python-sdk-v1.2.2` 2026-12-04-এ যাচাইযোগ্য নয়)। Staging বা production verification করা হয়নি।

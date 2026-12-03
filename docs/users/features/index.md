@@ -3,8 +3,8 @@
 | Feature area | Guide | State |
 | --- | --- | --- |
 | Admin navigation, overview, profile | [Admin console](admin-console.md) | Implemented in browser UI |
-| App registration, license creation, bulk actions | [Applications and license keys](licenses-applications.md) | Implemented |
-| Device bindings, live monitor and logs | [Devices and monitoring](devices-monitoring.md) | Implemented; realtime gated |
+| App registration, license creation, bulk actions and Groups | [Applications and license keys](licenses-applications.md) | Implemented |
+| Device bindings, live monitor, logs and App Statistics | [Devices and monitoring](devices-monitoring.md) | Implemented; realtime gated |
 | Public license status and PIN-controlled reset | [Public portal](public-portal.md) | Implemented; admin policy gates |
 | Published navigation and tool cards | [Public catalog](public-catalog.md) | Implemented; empty catalog supported |
 | Admin API credentials, restricted partner domain checks | [Admin and partner APIs](admin-apis.md) | Implemented with scope restrictions |

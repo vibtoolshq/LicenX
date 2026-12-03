@@ -16,4 +16,4 @@ The **License Engine → Live Validator** tab asks for target app, license key, 
 
 A denied validation is not necessarily a server crash. Inspect the returned code and app/version/device policy. Diagnostics deliberately redact identifiers; do not attempt to expose secrets to get “better logs”. An unavailable realtime socket can reflect a disabled gate; verify ordinary HTTPS first.
 
-**Source:** `src/components/ServerDiagnosticsTab.tsx`, `SimulatorTab.tsx`, `LogsTab.tsx`, `src/server/serverDiagnostics.ts`, `src/server/diagnostics.ts`, `src/server/api.ts:76-126,2816-2920`.
+**Source:** `src/components/ServerDiagnosticsTab.tsx`, `SimulatorTab.tsx`, `LogsTab.tsx`, `src/server/serverDiagnostics.ts`, `src/server/diagnostics.ts`, `src/server/api.ts`.

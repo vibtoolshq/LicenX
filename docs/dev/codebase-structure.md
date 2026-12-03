@@ -13,6 +13,8 @@
 | `src/server/api.ts` | REST route handlers, validation, admin/license operations |
 | `src/server/db.ts`, `database/` | libSQL vs Postgres selection, schema, SQL adapters and transactions |
 | `src/server/deviceBinding.ts`, `licensePolicy.ts` | Device limits, lease and heartbeat policy |
+| `src/server/deviceStats.ts`, `src/components/ManageDevicesModal.tsx` | Report-only device statistics and private admin readout |
+| `src/components/LicenseGroupsDialog.tsx` | Administrator-only organizational group management |
 | `src/server/realtime/` | Ticket validation, device lease, event journal, admin WSS |
 | `src/server/storage/`, `r2.ts` | Public branding, private files and R2 access |
 | `src/server/publicCatalog.ts` | Safe public nav/tool validation, concurrency-protected updates |
@@ -23,7 +25,7 @@
 | `SDK/client/python/docs/` | SDK developer usage and configuration |
 | `engine/socketcore/` | Optional SocketCore transport |
 | `tests/`, `tests/e2e/` | Node API/security/contract tests and browser/CI scenarios |
-| `scripts/` | VPS installer, archive generator, recovery helpers |
+| `scripts/` | VPS installer, archive generator, guarded app-only release, recovery helpers |
 | `deploy/` | Caddy, Compose overlay and release-gate context |
 | `.github/workflows/` | CI and versioned SDK release workflows |
 | `docs/` | This generated documentation suite |

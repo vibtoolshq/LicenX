@@ -1,6 +1,6 @@
 # LicenX documentation
 
-> Source-verified documentation for the LicenX software licensing platform. Audience: product administrators, license holders, application developers, and VPS operators. Audit snapshot: 2026-11-18; current workstation source and declared manifests, **not** a substitute for fresh production checks.
+> Source-verified documentation for the LicenX software licensing platform. Audience: product administrators, license holders, application developers, and VPS operators. Original audit: 2026-11-18; current source/contract reconciliation: 2026-12-04. Source and isolated CI evidence are **not** a substitute for fresh production checks.
 
 LicenX is a browser-managed license, application, device and signing service with a Python client SDK. It provides public license self-service, restricted partner membership checks, admin controls, optional realtime transports, and encrypted backups.
 
@@ -22,6 +22,6 @@ LicenX is a browser-managed license, application, device and signing service wit
 
 [User guides](users/index.md) · [Developer reference](dev/index.md) · [Technical reference](reference/index.md) · [Document manifest](MANIFEST.md)
 
-**Evidence policy.** Each major feature links to implementation paths. Production states are qualified; for example the HF-01 Site Settings Save browser acceptance was reported by the owner, while a real production SDK activation or backup restore was not part of that acceptance. Do not paste live credentials into examples.
+**Evidence policy.** Each major feature links to implementation paths. Production states are qualified. HF-01 is historical owner-reported evidence. [Phase-05 run #47222451367](https://github.com/vibtoolshq/LicenX/actions/runs/47222451367) passed the isolated technical recovery; live SDK activation, current VPS state and independent production backup recovery remain separate. Do not paste live credentials into examples.
 
-**Scope.** These files describe the inspected workspace. No application, schema, dependency, production deployment, Git history or configuration was changed to produce them.
+**Scope.** These files describe the inspected workspace. No application, schema, dependency, production deployment or configuration is changed by the documentation synchronization; publication is docs-only.

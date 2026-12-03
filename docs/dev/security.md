@@ -4,13 +4,15 @@ This document describes source-enforced controls; it is not a penetration-test c
 
 ## Administrative authentication
 
-`src/server/api.ts:170-246` defines `requireAdminAuth`. The setup endpoint `/api/setup/init` rejects unauthorized claims on PostgreSQL using a timed safe owner-code digest comparison (`src/server/bootstrap.ts`). Admin password hashes, sessions, CSRF cookies, rate limiting and credential rotation are handled by API/auth helpers. Mutations require an authenticated admin session and browser CSRF rules where applicable.
+`src/server/api.ts` defines `requireAdminAuth`. The setup endpoint `/api/setup/init` rejects unauthorized claims on PostgreSQL using a timed safe owner-code digest comparison (`src/server/bootstrap.ts`). Admin password hashes, sessions, CSRF cookies, rate limiting and credential rotation are handled by API/auth helpers. Mutations require an authenticated admin session and browser CSRF rules where applicable.
 
 `src/server/adminAuthCookies.ts`, `crypto.ts`, `adminLoginRateLimit.ts` and `api.ts` are the reference files; never document a static/default production administrator password.
 
 ## License verification and device scope
 
 The server signs validation responses using persisted signing keys. SDK consumers must bind the expected trusted verification key, server origin, application and actual client version. `src/server/deviceBinding.ts` enforces concurrent device limits transactionally; `licensePolicy.ts` enforces heartbeat/lease/grace bounds. App/license status, expiry and permission policies can deny access. Device reset and logout modify state.
+
+Current client logout uses a nonce-bound signed-session v2 one-use Bearer proof. Both legacy v1 logout/deactivate routes refuse with `LOGOUT_PROOF_REQUIRED`; raw license key/HWID is insufficient. License groups are labels, not a tenant/security boundary. Device-statistics tokens are separate report-only capabilities; no license authorization or lease renewal is granted by a statistics report.
 
 ## Scoped credentials and public endpoints
 

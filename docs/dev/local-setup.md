@@ -26,7 +26,7 @@ npm start
 ## Python SDK
 
 ```bash
-python -m pip install ./SDK/client/python/licenx
+python -m pip install "./SDK/client/python/licenx[realtime,requests]"
 python -m unittest discover -s SDK/client/python/licenx/test -p "test_*.py"
 ```
 

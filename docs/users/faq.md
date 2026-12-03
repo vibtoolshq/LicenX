@@ -30,6 +30,14 @@ No. `MEMORY.md` and `.ai-rules` are Git-tracked written context; native IDE inst
 
 ### What is the supported Python SDK?
 
-`licenx` in `SDK/client/python/licenx/`. Old `x_license_python` references in historic notes do not describe a maintained source tree in this snapshot.
+`licenx==1.2.9` in `SDK/client/python/licenx/`. Old `x_license_python` references in historic notes do not describe a maintained source tree in this snapshot.
+
+### Why does legacy logout return 403?
+
+The v1 logout/deactivate routes refuse anonymous release. Use current SDK proof-bound v2 logout; a False result means remote slot release is not confirmed.
+
+### Are Groups or App Statistics security controls?
+
+No. Groups organize licenses; statistics are optional client-reported values. Neither replaces app scope, signed authorization or lease checks.
 
 [Start here](getting-started.md) · [Support troubleshooting](troubleshooting.md).

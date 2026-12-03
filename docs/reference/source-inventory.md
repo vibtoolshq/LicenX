@@ -262,3 +262,63 @@
 ## Evidence limits
 
 Automated text-content scans support inventory and symbol discovery. Targeted manual code tracing was performed on the React entry/sidebar and page handlers, Express route families, PostgreSQL migration/schema and adapter, runtime flags, backup worker/controller, public catalog, realtime gateway, license policy/device binding, Python SDK client/config, Docker/installer/manifest/README. Not every branch/SDK test fixture was reviewed line by line. None of these sources were executed against production.
+
+## Current source delta — 2026-12-04
+
+Original line counts and symbols above remain the November 18 snapshot. Changed code/config/test paths between 6e0014a66446a899018bcc95e8535fa21917ef02 and aee51b1a9cd717fbcf656575a6c06d307877fc03 are listed below with current physical text line counts. Not branch coverage.
+
+| Changed source path | Current lines |
+| --- | ---: |
+| .github/workflows/phase03-docker.yml | 195 |
+| .github/workflows/phase05-security.yml | 628 |
+| .github/workflows/rg01-nx01-ci.yml | 69 |
+| Dockerfile | 23 |
+| SDK/client/python/licenx/__init__.py | 26 |
+| SDK/client/python/licenx/client.py | 497 |
+| SDK/client/python/licenx/device.py | 216 |
+| SDK/client/python/licenx/pyproject.toml | 41 |
+| SDK/client/python/licenx/realtime.py | 459 |
+| SDK/client/python/licenx/server.py | 732 |
+| SDK/client/python/licenx/storage.py | 460 |
+| SDK/client/python/licenx/test/test_client_session_replacement.py | 209 |
+| SDK/client/python/licenx/test/test_device_stats.py | 86 |
+| SDK/client/python/licenx/test/test_heartbeat.py | 529 |
+| SDK/client/python/licenx/test/test_live_config.py | 1143 |
+| SDK/client/python/licenx/test/test_logout_lifecycle.py | 261 |
+| SDK/client/python/licenx/test/test_lx_s02_lifecycle.py | 227 |
+| SDK/client/python/licenx/test/test_network_recovery.py | 527 |
+| SDK/client/python/licenx/test/test_realtime.py | 685 |
+| SDK/client/python/licenx/test/test_safe_diagnostics.py | 149 |
+| SDK/client/python/licenx/test/test_storage_security.py | 80 |
+| SDK/client/python/licenx/test/test_wss_tls_trust.py | 207 |
+| compose.yaml | 74 |
+| package.json | 54 |
+| scripts/loadRealtime.mjs | 230 |
+| scripts/release-app-only.sh | 141 |
+| src/components/BulkLicenseModal.tsx | 419 |
+| src/components/LicenseGroupsDialog.tsx | 121 |
+| src/components/LicensesTab.tsx | 1070 |
+| src/components/ManageDevicesModal.tsx | 294 |
+| src/components/PublicToolsTab.tsx | 308 |
+| src/server/api.ts | 4098 |
+| src/server/cloudflareHandler.ts | 3801 |
+| src/server/database/postgresSchema.ts | 318 |
+| src/server/db.ts | 692 |
+| src/server/deviceBinding.ts | 222 |
+| src/server/deviceStats.ts | 177 |
+| src/server/fullBackupWorker.ts | 305 |
+| src/services/apiClient.ts | 1125 |
+| src/types.ts | 363 |
+| tests/backupSystemDocker.mjs | 197 |
+| tests/cloudflareLicenseSigning.test.ts | 377 |
+| tests/deviceBinding.test.ts | 270 |
+| tests/deviceStats.test.ts | 86 |
+| tests/e2e/admin-browser.mjs | 742 |
+| tests/licenseGroups.test.ts | 153 |
+| tests/licenseHeartbeat.test.ts | 375 |
+| tests/licenseRuntimeParity.test.ts | 604 |
+| tests/phase05Security.test.ts | 50 |
+| tests/publicCatalogUi.test.ts | 308 |
+| tests/verifyRealtimeClient.py | 77 |
+
+Accepted source tree: 368 tracked files / 410 recursive entries before documentation synchronization. See [current API inventory](api-route-inventory.md) and [coverage supplement](audit-coverage.md).

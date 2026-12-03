@@ -51,7 +51,9 @@ flowchart LR
   LOGOUT --> D
 ```
 
-Real device activation/heartbeat runs through `/api/v1/license/validate`, `/api/v1/license/ping` and `/api/v1/license/logout` (with compatibility aliases). It is **stateful**, not merely a “test endpoint”. `src/server/deviceBinding.ts` uses license-level transaction locking on PostgreSQL. Optional websocket tickets/gateways do not replace this signed HTTPS path.
+Real device activation/heartbeat runs through `/api/v1/license/validate`, `/api/v1/license/ping` and proof-bound `/api/v2/license/logout`. Legacy v1 logout/deactivate refuses with 403 rather than mutating bindings. It is **stateful**, not merely a “test endpoint”. `src/server/deviceBinding.ts` uses license-level transaction locking on PostgreSQL. Optional websocket tickets/gateways do not replace this signed HTTPS path.
+
+License groups are nullable organizational associations on license rows, not authorization scope. Optional report-only statistics are stored separately in `device_stat_snapshots`, exposed through admin-scoped device inspection; they never authorize licensed operations. See [database schema](database-schema.md) and [API reference](api-reference.md).
 
 ## Realtime and backup isolation
 

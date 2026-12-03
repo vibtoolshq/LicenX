@@ -22,6 +22,7 @@ LicenX provides a browser administration console, license and device lifecycle A
 ## System architecture
 
 - **Admin console:** `/vcon`; apps, licenses, devices, settings, branding, diagnostics, Admin APIs and backup control.
+- **License organization and reporting:** administrator-only license groups for bulk issuance/filtering; optional per-device App Statistics through explicit SDK reporting.
 - **Server:** Node.js/Express on VPS; REST validation, scoped API keys, signed responses and device/heartbeat management.
 - **Persistence:** PostgreSQL and private application storage on persistent Docker volumes. Do not delete named volumes during upgrades.
 - **HTTPS:** existing reverse proxy (Coolify/Caddy/etc.) or the optional standalone Caddy service.
@@ -30,7 +31,7 @@ LicenX provides a browser administration console, license and device lifecycle A
 
 ## VPS installation
 
-**Prerequisites:** Ubuntu host with Docker Engine and Docker Compose; a domain under your control; working DNS and HTTPS routing. For the standalone mode, ports 80/443 must be free. Review [`scripts/install-vps.sh`](scripts/install-vps.sh), [`compose.yaml`](compose.yaml) and [`deploy/env.vps.example`](deploy/env.vps.example) before production installation.
+**Prerequisites:** Ubuntu 24.04 LTS (required by the installer), Git, OpenSSL, Docker Engine and Docker Compose; a domain under your control; working DNS and HTTPS routing. For the standalone mode, ports 80/443 must be free. Review [`scripts/install-vps.sh`](scripts/install-vps.sh), [`compose.yaml`](compose.yaml) and [`deploy/env.vps.example`](deploy/env.vps.example) before production installation.
 
 ```bash
 git clone https://github.com/vibtoolshq/LicenX.git
@@ -70,13 +71,13 @@ A successful readiness response contains `{"status":"ready"}`; `/api/health` is 
 
 ### Safe updates
 
-From the existing VPS checkout, after reviewing the target commit and confirming a clean working tree:
+For the standalone Caddy stack, first obtain separate approval for an exact source SHA, synchronize by fast-forward and verify independent off-host recovery. Confirm the checked-out HEAD is the approved SHA, then use the guarded read-only preflight:
 
 ```bash
-git pull --ff-only
-docker compose build app
-docker compose up -d --no-deps --wait --wait-timeout 120 app
+bash scripts/release-app-only.sh --check --sha "$(git rev-parse HEAD)"
 ```
+
+Actual `--apply` requires explicit operator approval and recovery confirmation. The script sets image revision provenance and preserves the rollback image. Existing-proxy installations require a separately reviewed app-only procedure; this guard expects the standalone Caddy stack. See [deployment and release](docs/dev/building-packaging.md).
 
 Preserve the PostgreSQL and app-storage volumes, private `.env`, setup credentials, reverse-proxy TLS state and off-server backups. **Never run `docker compose down -v` on production.**
 
@@ -128,7 +129,8 @@ The SDK does not persist license keys automatically. Login requires online valid
 | POST | `/api/setup/init` | One-time owner-verified initialization |
 | POST | `/api/v1/license/validate` | License validation, signed response and device binding |
 | POST | `/api/v1/license/ping` | Session heartbeat |
-| POST | `/api/v1/license/logout` | Release client device binding |
+| POST | `/api/v2/license/logout` | Proof-bound device release using a single-use Bearer |
+| POST | `/api/v1/license/logout`, `/api/v1/license/deactivate` | Legacy refusal: 403 `LOGOUT_PROOF_REQUIRED`; no binding mutation |
 | POST | `/api/v1/public/license/check` | Restricted consumer-backend read-only check; default disabled |
 | GET/POST/DELETE | `/api/admin-api-keys` | Authenticated administrator key management |
 | POST | `/api/v1/admin/licenses` | Scoped API-key license issuance |
@@ -140,9 +142,9 @@ Admin routes require a session or a scope-authorized Bearer key; do not expose t
 
 ## Backup and restore
 
-The **Administration → Backup** feature on the Node/PostgreSQL VPS supports local backups and encrypted Cloudflare R2 archives. Full-system `.lxbackup` archives cover application database and app-managed public/private assets, not host `.env`, proxy certificates or arbitrary external secrets. Protect the separately supplied recovery key **offline**.
+The **Administration → Backup** feature on the Node/PostgreSQL VPS supports local backups and encrypted Cloudflare R2 archives. Full-system `.lxbackup` archives cover manifest-listed database tables and app-managed public/private assets, not host `.env`, proxy certificates or arbitrary external secrets. Protect the separately supplied recovery key **offline**.
 
-Create the first encrypted backup manually, verify its completion, and practice restore **only in an isolated environment** before relying on scheduled backups. Keep older backup formats and keys separately; this feature does not automatically import unrelated archives. Follow your defined retention/storage policy; avoid storing backups in public buckets.
+Create the first encrypted backup manually, verify its completion, and practice restore **only in an isolated environment** before relying on scheduled backups. Keep older backup formats and keys separately. The current worker writes v3 and accepts exact historical v1/v2 manifests; unrelated or mismatched archives are rejected. See [backups](docs/users/features/backups.md). Follow your defined retention/storage policy; avoid storing backups in public buckets.
 
 ## Development and verification
 
@@ -170,12 +172,12 @@ The optional realtime stack uses the existing HTTPS listener and is **OFF by def
 
 The saved Admin **Keep Login on Network Error** switch is now delivered **only** in a trusted signed realtime snapshot. If the SDK has no trusted snapshot, the safe default is OFF. In current SDK v1.2.9, the signed ON/OFF metadata does not change WSS UI-hint retention. Both HTTP-only and WSS clients pause unauthorized work on unverified failures and bounded grace expiry; verified terminal denial ends login. UI hints never grant permissions.
 
-WS-05 adds disposable trusted-localhost Caddy WSS, real Python WS client, bounded synthetic-load, restart and HTTP-only rollback gates to GitHub Phase-05 CI. **Successful CI is not approval for live deployment or 1k–10k devices.** See [WS-05 release, preflight, operational risks and rollback](deploy/WS05_RELEASE_GATE.md). No customer database/DNS/VPS is touched by this source update.
+WS-05 adds disposable trusted-localhost Caddy WSS, real Python WS client, bounded synthetic-load, restart and HTTP-only rollback gates to GitHub Phase-05 CI. **Successful CI is not approval for live deployment or 1k–10k devices.** See [WS-05 release, preflight, operational risks and rollback](deploy/WS05_RELEASE_GATE.md). The isolated gate passed on 2026-12-04 in [Phase-05 run #47222451367](https://github.com/vibtoolshq/LicenX/actions/runs/47222451367) at `aee51b1a9cd717fbcf656575a6c06d307877fc03`; no customer database/DNS/VPS was touched. Production gates remain independent.
 
 **PyPI release workflow:** After a reviewed versioned SDK commit is on `main`, a separately approved `SDK/release-requests/python-sdk-vX.Y.Z.txt` request creates the immutable tag and triggers the existing GitHub Actions wheel/sdist release pipeline and final PyPI upload using repository secret `PYPI_API_TOKEN`. See [release and PyPI guide](SDK/PRIMARY_SDK_MIGRATION.md). No automatic publish on ordinary pushes.
 
 ## 2026-11-16 — Historical License Core production baseline freeze
 
-The deployed Node/VPS License Core source is frozen at [`server-prod-2026.11.16`](https://github.com/vibtoolshq/LicenX/releases/tag/server-prod-2026.11.16) (source SHA `2fb5d32976292d8ec86e88eb1b3c322e47210ae1`). At that historical freeze the separately published Python SDK `licenx==1.2.6` and its [`python-sdk-v1.2.6` release](https://github.com/vibtoolshq/LicenX/releases/tag/python-sdk-v1.2.6) remain unchanged.
+The historical 2026-11-16 Node/VPS License Core freeze recorded [`server-prod-2026.11.16`](https://github.com/vibtoolshq/LicenX/releases/tag/server-prod-2026.11.16) (source SHA `2fb5d32976292d8ec86e88eb1b3c322e47210ae1`). At that historical freeze the separately published Python SDK `licenx==1.2.6` and its [`python-sdk-v1.2.6` release](https://github.com/vibtoolshq/LicenX/releases/tag/python-sdk-v1.2.6) remain unchanged.
 
 Read the exact evidence, SHA256 checksums, protected rollback references and **explicitly pending** full Admin Realtime/lifecycle criteria in [License Core Production Baseline](deploy/PRODUCTION_BASELINE_2026-11-16.md). This documentation freeze did not deploy a new server or republish any SDK package.

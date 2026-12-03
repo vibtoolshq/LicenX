@@ -14,4 +14,4 @@ The endpoint does not activate, renew, reset, bind or unbind a license. Applicat
 
 **Security:** Never embed the Bearer key in JavaScript delivered to visitors or put secrets in screenshots/tickets. The API fails closed for missing permissions, disallowed origins and disabled service; see [API reference](../../dev/api-reference.md) and [Security](../../dev/security.md).
 
-**Source:** `src/components/AdminApisTab.tsx`, `PublicLicenseApiTab.tsx`, `src/server/api.ts:3463-3918`, `src/server/restrictedPublicLicenseCheck.ts:116-195`, `src/server/publicLicenseApiControl.ts`.
+**Source:** `src/components/AdminApisTab.tsx`, `PublicLicenseApiTab.tsx`, `src/server/api.ts`, `src/server/restrictedPublicLicenseCheck.ts:116-195`, `src/server/publicLicenseApiControl.ts`.

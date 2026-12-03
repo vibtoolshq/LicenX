@@ -14,6 +14,8 @@ Do not publish a populated `.env`. These are **configuration names**, sourced fr
 | `TRUSTED_PROXY_IP` | Express | Bounds trusted forwarding proxy identity |
 | `APP_URL` | application/adapter configuration | Application base URL where used; verify specific runtime callers |
 | `DOMAIN`, `ACME_EMAIL` | Caddy standalone Compose | TLS domain and certificate contact |
+| `LICENX_HOST_PORT` | Existing-proxy overlay | Loopback HTTP host port, default 13001; installer `--host-port` allows 1024–65535 |
+| `LICENX_SOURCE_REVISION` | Compose build arg / Dockerfile | OCI revision label; guarded release supplies exact SHA, default unverified |
 
 ## Storage and first-owner setup
 
@@ -32,7 +34,7 @@ Do not publish a populated `.env`. These are **configuration names**, sourced fr
 | `LICENX_REALTIME_TRANSPORT_ENABLED` | Default `false` in Compose; allows optional license SocketCore ticket/gateway |
 | `LICENX_ADMIN_REALTIME_ENABLED` | Default `false` in Compose; allows optional authenticated admin WSS |
 
-CI/test-focused names in source include `WS05_CI_RUN`, `WS05_MODE`, `WS05_CLIENTS`, `WS05_CA_FILE`, and `WS05_PUBLIC_KEY_FILE`; these are **not** normal production settings. Do not enable them outside their owned test harness.
+CI/test-focused names in source include `WS05_CI_RUN`, `WS05_MODE`, `WS05_CLIENTS`, `WS05_CA_FILE`, `WS05_PUBLIC_KEY_FILE`, and `WS05_HTTPS_ORIGIN` (explicit localhost HTTPS high port); these are **not** normal production settings. Do not enable them outside their owned test harness.
 
 ## App-level policy (database, not environment)
 
@@ -40,7 +42,7 @@ CI/test-focused names in source include `WS05_CI_RUN`, `WS05_MODE`, `WS05_CLIENT
 
 ## Site Settings (persistent editable keys)
 
-`src/types.ts:304-345` defines 17 editable fields: `siteName`, `siteTagline`, `siteTitle`, `metaDescription`, `logoUrl`, `faviconUrl`, `ogImageUrl`, `footerText`, `supportEmail`, `telegramUrl`, `discordUrl`, `docsUrl`, `buyLicenseUrl`, `allowPublicCheck`, `allowPublicReset`, `noticeBanner`, `noticeBannerEnabled`. Published `publicNavigation`/`publicTools` are separately managed catalog state, **not editable site settings fields**.
+`src/types.ts` defines 17 editable fields: `siteName`, `siteTagline`, `siteTitle`, `metaDescription`, `logoUrl`, `faviconUrl`, `ogImageUrl`, `footerText`, `supportEmail`, `telegramUrl`, `discordUrl`, `docsUrl`, `buyLicenseUrl`, `allowPublicCheck`, `allowPublicReset`, `noticeBanner`, `noticeBannerEnabled`. Published `publicNavigation`/`publicTools` are separately managed catalog state, **not editable site settings fields**.
 
 **Caution:** These tables are an implementation-oriented reference. Defaults in production can differ due to private environment settings; no live secrets or flags were read for this audit.
 

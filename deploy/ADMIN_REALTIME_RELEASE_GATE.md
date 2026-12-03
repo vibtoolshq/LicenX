@@ -27,6 +27,8 @@
 
 **Evidence labels must remain separate:** `SOURCE_PRESENT`, `LOCAL_TEST_PASS`, `CI_TEST_PASS`, `STAGING_LIVE_PASS`, `PRODUCTION_LIVE_PASS`, `NOT_RUN` / `BLOCKED`. A test inside Node mocks does not prove a real browser/cookie policy. A 128-device in-memory DB fixture does not prove a production load capacity. Do not publish an unsupported peak-concurrency number.
 
+Historical automated evidence: [Phase-05 run #47222451367](https://github.com/vibtoolshq/LicenX/actions/runs/47222451367) passed at `aee51b1a9cd717fbcf656575a6c06d307877fc03` (Node build/regression, Python, installer, disposable DB/storage and license WSS). This does not fill the separate Admin real-browser/staging fields below or authorize enabling the Admin gateway.
+
 ## Gate B — actual staging or explicitly authorized low-risk deployment (NOT included in Phase-05 source task)
 1. Operator captures off-host verified PostgreSQL backup, app storage/uploads, TLS/proxy configuration, `.env` without leaking secrets; retains known-good tagged image and rollback instructions. Baseline Git tag alone does not restore a DB.
 2. Operator verifies domain HTTPS TLS/Host/Origin, Caddy WebSocket Upgrade and strict same-origin Secure cookie behavior through a **real browser** with valid session, without exposing credential values.
