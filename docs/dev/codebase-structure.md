@@ -1,3 +1,9 @@
+---
+title: "Codebase structure and ownership"
+order: 20
+draft: false
+---
+
 # Codebase structure and ownership
 
 ## Repository map
@@ -41,4 +47,4 @@ Other UI source includes `CreateAppModal`, `EditAppModal`, `CreateLicenseModal`,
 
 Do not merge Cloudflare and Node behavior without tests. Preserve schema/migrations, signed SDK response contracts, scoped API keys, private backing volumes, and published catalog fields. Do not treat ignored `notes/` or local `vcon_data.db` as shareable project docs.
 
-[Architecture](architecture.md) · [Source inventory](../reference/source-inventory.md).
+[Architecture](architecture.md) · [Source inventory](https://github.com/vibtoolshq/LicenX/blob/main/docs/reference/source-inventory.md).

@@ -1,3 +1,9 @@
+---
+title: "Feature guides — implemented LicenX capabilities"
+order: 40
+draft: false
+---
+
 # Feature guides — implemented LicenX capabilities
 
 | Feature area | Guide | State |
@@ -13,4 +19,4 @@
 | Supported Python integration | [Python SDK](python-sdk.md) | Implemented; current 1.2.9 package |
 | Optional realtime lease and admin updates | [Realtime](realtime.md) | Implemented source; runtime gates may be OFF |
 
-**Meaning of “implemented”:** source contains a reachable handler/UI/service. It does **not** mean full live production lifecycle, payment checkout, backup restore or every optional deployment mode was acceptance-tested. See [Audit coverage](../../reference/audit-coverage.md).
+**Meaning of “implemented”:** source contains a reachable handler/UI/service. It does **not** mean full live production lifecycle, payment checkout, backup restore or every optional deployment mode was acceptance-tested. See [Audit coverage](https://github.com/vibtoolshq/LicenX/blob/main/docs/reference/audit-coverage.md).

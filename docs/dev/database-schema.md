@@ -1,3 +1,9 @@
+---
+title: "Database schema and persistence"
+order: 50
+draft: false
+---
+
 # Database schema and persistence
 
 LicenX supports PostgreSQL on the VPS, with a separate libSQL/SQLite-compatible implementation. PostgreSQL schema setup is transactional/versioned; `src/server/database/postgresSchema.ts:migratePostgres` holds a transaction, takes an advisory lock and tracks migrations **1–7** in `licenx_schema_migrations`. Do not apply this document as a standalone migration script.
@@ -41,7 +47,7 @@ The triggers in migrations 4–5 record changed resource IDs, not full customer 
 
 Full-system backup controller state and AES-GCM recovery key live in private `LOCAL_STORAGE_PATH/.backup-manager/`; managed public/private files are under the storage provider. PostgreSQL persists application/license/device data separately from those files. Named Docker volumes in `compose.yaml` preserve app and database data across app container replacement.
 
-The full-backup worker uses versioned table manifests; current v3 and compatible v1/v2 restores preserve the physical migration ledger. The archive does not include every database table or every host resource. See [Backups](../users/features/backups.md).
+The full-backup worker uses versioned table manifests; current v3 and compatible v1/v2 restores preserve the physical migration ledger. The archive does not include every database table or every host resource. See [Backups](https://github.com/vibtoolshq/LicenX/blob/main/docs/users/features/backups.md).
 
 ## Avoid schema assumptions
 

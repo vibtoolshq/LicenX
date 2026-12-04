@@ -1,3 +1,9 @@
+---
+title: "Security architecture and operational boundaries"
+order: 60
+draft: false
+---
+
 # Security architecture and operational boundaries
 
 This document describes source-enforced controls; it is not a penetration-test certificate.

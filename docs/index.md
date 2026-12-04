@@ -25,3 +25,7 @@ LicenX is a browser-managed license, application, device and signing service wit
 **Evidence policy.** Each major feature links to implementation paths. Production states are qualified. HF-01 is historical owner-reported evidence. [Phase-05 run #47222451367](https://github.com/vibtoolshq/LicenX/actions/runs/47222451367) passed the isolated technical recovery; live SDK activation, current VPS state and independent production backup recovery remain separate. Do not paste live credentials into examples.
 
 **Scope.** These files describe the inspected workspace. No application, schema, dependency, production deployment or configuration is changed by the documentation synchronization; publication is docs-only.
+
+## Vib Docs Engine portals
+
+The repository uses one [Vib Docs Engine configuration](../.vibtools/docs.config.json) for two audiences: docs/users for the user portal and docs/dev for the developer portal. Each target has its own ordered landing page. The root documentation index, manifest and docs/reference/ remain repository-level references; links that leave an individual portal target point to the canonical GitHub repository because only the selected target is synchronized.

@@ -1,3 +1,9 @@
+---
+title: "Optional realtime license and admin updates"
+order: 50
+draft: false
+---
+
 # Optional realtime license and admin updates
 
 Two independent realtime subsystems exist in the Node deployment.

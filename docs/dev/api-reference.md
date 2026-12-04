@@ -1,3 +1,9 @@
+---
+title: "REST API reference — source-derived route inventory"
+order: 40
+draft: false
+---
+
 # REST API reference — source-derived route inventory
 
 The Node server mounts `apiRouter` under **`/api`**; it also retains a compatibility `/v1` mount (see `server.ts:91-95`). Paths below are shown in canonical `/api` form. Routes marked **admin session** use `requireAdminAuth` (session cookie and CSRF on browser mutations); **scoped key** uses the permission-specific API key middleware. See `src/server/api.ts`, `src/server/backupControl.ts`, `server.ts`. Exact field constraints and every error response are defined by those handlers; this guide does **not** imply full OpenAPI schema coverage.
@@ -59,7 +65,7 @@ The Node server mounts `apiRouter` under **`/api`**; it also retains a compatibi
 
 `POST /api/v1/device/stats` accepts exactly `{"stats": {...}}` plus a report-only `Authorization: Bearer` token issued through signed opt-in validation. The flat object has 1–40 labels, scalar values, max 4096 UTF-8 JSON bytes; labels and values are bounded and secret-like labels rejected. Success is HTTP 202 `STATS_ACCEPTED`. `GET /api/licenses/:id/device-stats` returns `{devices: [...]}` with `device_id`, `stats`, `reported_at`, `active` for at most 500 snapshots, without the report token. See `src/server/deviceStats.ts`.
 
-For v2 logout the SDK obtains a one-use device-bound proof in nonce-bound signed validation/heartbeat, sends it as Bearer to `/api/v2/license/logout`, and checks `success`. No legacy fallback or release based on license key and HWID alone. See `src/server/realtime/logoutProof.ts` and [SDK API](../../SDK/client/python/docs/API_REFERENCE.md).
+For v2 logout the SDK obtains a one-use device-bound proof in nonce-bound signed validation/heartbeat, sends it as Bearer to `/api/v2/license/logout`, and checks `success`. No legacy fallback or release based on license key and HWID alone. See `src/server/realtime/logoutProof.ts` and [SDK API](https://github.com/vibtoolshq/LicenX/blob/main/SDK/client/python/docs/API_REFERENCE.md).
 
 ### Verified public self-service examples
 
@@ -104,4 +110,4 @@ Catalog update requires `{version, section:"navigation"|"tools", items:[...]}`. 
 | POST | `/api/backup/recovery-key/import`, `/api/backup/restore/upload`, `/api/backup/restore/start`, `/api/backup/restore/r2` | Admin session |
 | POST | `/api/v1/realtime/ticket`, `/api/admin/realtime/bootstrap` | Protected optional realtime workflows |
 
-**Reference completeness:** Route families above reflect actual Node handlers and should be used with `src/services/apiClient.ts` for active browser callers. Cloudflare handling is separate, not assumed identical. Full method-by-method input JSON Schema, detailed status code matrix and SDK cryptographic signatures are **not independently generated here**; inspect code before client generation. [Security](security.md) · [Source inventory](../reference/source-inventory.md).
+**Reference completeness:** Route families above reflect actual Node handlers and should be used with `src/services/apiClient.ts` for active browser callers. Cloudflare handling is separate, not assumed identical. Full method-by-method input JSON Schema, detailed status code matrix and SDK cryptographic signatures are **not independently generated here**; inspect code before client generation. [Security](security.md) · [Source inventory](https://github.com/vibtoolshq/LicenX/blob/main/docs/reference/source-inventory.md).

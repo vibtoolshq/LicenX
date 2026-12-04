@@ -1,3 +1,9 @@
+---
+title: "Troubleshooting LicenX"
+order: 60
+draft: false
+---
+
 # Troubleshooting LicenX
 
 | Symptom | What the implementation indicates | Safe next action |
@@ -16,4 +22,4 @@
 | Backup scheduling rejected | Recovery key not downloaded, invalid interval/destination | Save recovery key off-server; choose 1/6/12/24/168 hours |
 | Restore makes readiness return 503 | Backup controller intentionally pauses normal traffic | Check actual job status; do not restart/migrate concurrently |
 
-Avoid pasting passwords, license keys, signing keys, PINs, database URLs or backup recovery keys into support tickets. See [Security](../dev/security.md) and [Known limitations](../reference/known-limitations.md).
+Avoid pasting passwords, license keys, signing keys, PINs, database URLs or backup recovery keys into support tickets. See [Security](https://github.com/vibtoolshq/LicenX/blob/main/docs/dev/security.md) and [Known limitations](https://github.com/vibtoolshq/LicenX/blob/main/docs/reference/known-limitations.md).

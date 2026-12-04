@@ -75,3 +75,7 @@
 ## Current reconciliation (2026-12-04)
 
 All 39 existing `docs/` Markdown paths and navigation are preserved. The [route inventory](reference/api-route-inventory.md) refreshes literal declarations and line numbers, with dynamic/array routes separate. The [coverage supplement](reference/audit-coverage.md) and [source delta](reference/source-inventory.md) retain historical evidence while identifying current additions. [Phase-05 run #47222451367](https://github.com/vibtoolshq/LicenX/actions/runs/47222451367) passed isolated technical acceptance, not a production deployment.
+
+## Vib Docs Engine integration
+
+The canonical configuration is [.vibtools/docs.config.json](../.vibtools/docs.config.json), with docsType: both, targets.users.docsPath: docs/users, and targets.developer.docsPath: docs/dev. The existing 39 Markdown files are preserved. All 28 audience pages use explicit ordered frontmatter; cross-target and repository-level references use absolute GitHub URLs. docs/reference/ and this inventory remain available in the repository and are not separate portal targets.

@@ -1,3 +1,9 @@
+---
+title: "Admin APIs and restricted partner license checks"
+order: 46
+draft: false
+---
+
 # Admin APIs and restricted partner license checks
 
 ## Create and revoke credentials
@@ -12,6 +18,6 @@ This is **not** the browser quick-check service. It is a server-to-server, read-
 
 The endpoint does not activate, renew, reset, bind or unbind a license. Application lookup uses the license's associated app; an app-scoped key cannot be used for the global membership check. Administrators may disable the global API or revoke approved domains.
 
-**Security:** Never embed the Bearer key in JavaScript delivered to visitors or put secrets in screenshots/tickets. The API fails closed for missing permissions, disallowed origins and disabled service; see [API reference](../../dev/api-reference.md) and [Security](../../dev/security.md).
+**Security:** Never embed the Bearer key in JavaScript delivered to visitors or put secrets in screenshots/tickets. The API fails closed for missing permissions, disallowed origins and disabled service; see [API reference](https://github.com/vibtoolshq/LicenX/blob/main/docs/dev/api-reference.md) and [Security](https://github.com/vibtoolshq/LicenX/blob/main/docs/dev/security.md).
 
 **Source:** `src/components/AdminApisTab.tsx`, `PublicLicenseApiTab.tsx`, `src/server/api.ts`, `src/server/restrictedPublicLicenseCheck.ts:116-195`, `src/server/publicLicenseApiControl.ts`.

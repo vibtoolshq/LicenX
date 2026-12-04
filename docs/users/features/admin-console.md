@@ -1,3 +1,9 @@
+---
+title: "Administrator console and navigation"
+order: 41
+draft: false
+---
+
 # Administrator console and navigation
 
 Access `/vcon` after first-owner setup, then sign in. `src/App.tsx` maps path-based tabs and loads authenticated page components; `src/components/Sidebar.tsx` defines group labels. Unauthorized users receive the login UI. The browser stores the last selected tab locally.

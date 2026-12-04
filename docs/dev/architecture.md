@@ -1,3 +1,9 @@
+---
+title: "LicenX system architecture"
+order: 10
+draft: false
+---
+
 # LicenX system architecture
 
 The application is a single TypeScript/React frontend backed by the Node Express API in the VPS deployment. A Cloudflare Pages adapter shares parts of the server implementation but differs in persistence and runtime capabilities. The Python client is separately packaged and validates signed license responses.

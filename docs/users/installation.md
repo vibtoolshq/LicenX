@@ -1,3 +1,9 @@
+---
+title: "Installing LicenX on an Ubuntu VPS"
+order: 20
+draft: false
+---
+
 # Installing LicenX on an Ubuntu VPS
 
 LicenX's supported self-hosted mode uses Docker Compose, PostgreSQL and Node/Express. A dedicated host may use the included Caddy HTTPS profile; a host with an existing proxy can use the existing-proxy installer mode. This guide reflects `scripts/install-vps.sh`, `compose.yaml`, `Dockerfile` and `README.md`; **the commands were source-reviewed, not executed on a new server during this documentation audit**.
@@ -44,4 +50,4 @@ A successful readiness response has `status: "ready"`. `/api/health` reports liv
 
 Check the currently deployed source, available disk, a **restorable** off-host backup and an identified rollback image **before** an approved update. Use approved exact-SHA fast-forward synchronization. For standalone Caddy, guarded `scripts/release-app-only.sh --check --sha FULL_40_HEX_SHA` verifies the checkout and service state; apply needs explicit operator approval and recovery confirmation. Existing-proxy mode requires its own reviewed app-only procedure. Retain PostgreSQL/proxy state, volumes, TLS state and private environment files. Never run `docker compose down -v` in production.
 
-**Source:** `README.md`, `scripts/install-vps.sh`, `compose.yaml`, `server.ts:33-53`, `src/server/bootstrap.ts`. [Deployment architecture](../dev/building-packaging.md).
+**Source:** `README.md`, `scripts/install-vps.sh`, `compose.yaml`, `server.ts:33-53`, `src/server/bootstrap.ts`. [Deployment architecture](https://github.com/vibtoolshq/LicenX/blob/main/docs/dev/building-packaging.md).

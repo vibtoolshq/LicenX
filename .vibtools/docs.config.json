@@ -1,0 +1,25 @@
+{
+  "$schema": "https://docs.vib.tools/schemas/vibtools-docs.schema.json",
+  "schemaVersion": 1,
+  "docsType": "both",
+  "slug": "licenx",
+  "title": "LicenX",
+  "accentColor": "#AABBFF",
+  "branch": "main",
+  "ctaLabel": "View repository",
+  "ctaUrl": "https://github.com/vibtoolshq/LicenX",
+  "targets": {
+    "users": {
+      "docsPath": "docs/users",
+      "title": "LicenX",
+      "category": "License Management",
+      "description": "User and administrator guides for installing LicenX, managing licenses and devices, using the public portal, and operating backups."
+    },
+    "developer": {
+      "docsPath": "docs/dev",
+      "title": "LicenX Developer Guide",
+      "category": "SDKs & APIs",
+      "description": "Developer and operator reference for the LicenX server architecture, REST APIs, Python SDK integration, database, security, deployment and testing."
+    }
+  }
+}

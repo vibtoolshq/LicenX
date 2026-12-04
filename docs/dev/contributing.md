@@ -1,6 +1,12 @@
+---
+title: "Contributing to LicenX"
+order: 90
+draft: false
+---
+
 # Contributing to LicenX
 
-Start with the repository [CONTRIBUTING.md](../../CONTRIBUTING.md), [AGENTS.md](../../AGENTS.md), [AI_INSTRUCTIONS.md](../../AI_INSTRUCTIONS.md) and [MEMORY.md](../../MEMORY.md). Their scope/approval/security rules take precedence over general advice in this documentation.
+Start with the repository [CONTRIBUTING.md](https://github.com/vibtoolshq/LicenX/blob/main/CONTRIBUTING.md), [AGENTS.md](https://github.com/vibtoolshq/LicenX/blob/main/AGENTS.md), [AI_INSTRUCTIONS.md](https://github.com/vibtoolshq/LicenX/blob/main/AI_INSTRUCTIONS.md) and [MEMORY.md](https://github.com/vibtoolshq/LicenX/blob/main/MEMORY.md). Their scope/approval/security rules take precedence over general advice in this documentation.
 
 ## Development workflow
 
@@ -13,6 +19,6 @@ Start with the repository [CONTRIBUTING.md](../../CONTRIBUTING.md), [AGENTS.md](
 
 ## Updating documentation
 
-For a feature change, update the relevant feature guide, API/schema/security reference if affected, [manifest](../MANIFEST.md) and [coverage report](../reference/audit-coverage.md). All new `docs/` links should be relative, checked and path-valid. Mark screenshots, production acceptance and demo examples as unverified unless actually tested.
+For a feature change, update the relevant feature guide, API/schema/security reference if affected, [manifest](https://github.com/vibtoolshq/LicenX/blob/main/docs/MANIFEST.md) and [coverage report](https://github.com/vibtoolshq/LicenX/blob/main/docs/reference/audit-coverage.md). All new `docs/` links should be relative, checked and path-valid. Mark screenshots, production acceptance and demo examples as unverified unless actually tested.
 
 **Security:** Never include real tokens, passwords, keys, PINs, customer identifiers, backup recovery material or ignored local forensic notes in tracked documents.

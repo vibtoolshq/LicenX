@@ -1,3 +1,10 @@
+---
+title: "LicenX"
+order: 0
+draft: false
+description: "User and administrator guides for installing LicenX, managing licenses and devices, using the public portal, and operating backups."
+---
+
 # User and administrator guides
 
 Use these task-oriented guides to operate the implemented LicenX interfaces.

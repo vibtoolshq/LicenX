@@ -1,3 +1,9 @@
+---
+title: "Tests and verification"
+order: 80
+draft: false
+---
+
 # Tests and verification
 
 ## Declared commands
@@ -39,7 +45,7 @@ A passing TypeScript build is not proof that a live license/device workflow succ
 
 ## Audit state for this suite
 
-The documentation task performed read-only source inspection and documentation QA only. It did **not** rerun the app test suite, a live VPS installer, a restore or SDK license activation. [Audit report](../reference/audit-coverage.md).
+The documentation task performed read-only source inspection and documentation QA only. It did **not** rerun the app test suite, a live VPS installer, a restore or SDK license activation. [Audit report](https://github.com/vibtoolshq/LicenX/blob/main/docs/reference/audit-coverage.md).
 
 ## Latest accepted hosted technical gate — 2026-12-04
 

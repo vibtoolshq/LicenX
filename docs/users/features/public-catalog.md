@@ -1,3 +1,9 @@
+---
+title: "Public navigation and tools catalog"
+order: 45
+draft: false
+---
+
 # Public navigation and tools catalog
 
 Administrators manage both lists from **Public → Nav Menu** and **Public → Tools**. Public visitors see enabled links in the header and enabled tool cards at `/tools`.

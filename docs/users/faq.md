@@ -1,3 +1,9 @@
+---
+title: "Frequently asked questions"
+order: 70
+draft: false
+---
+
 # Frequently asked questions
 
 ### Is LicenX a payment checkout platform?

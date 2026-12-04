@@ -1,3 +1,9 @@
+---
+title: "Applications and license key administration"
+order: 42
+draft: false
+---
+
 # Applications and license key administration
 
 ## Register an application

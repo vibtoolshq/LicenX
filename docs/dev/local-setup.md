@@ -1,3 +1,9 @@
+---
+title: "Local development setup"
+order: 30
+draft: false
+---
+
 # Local development setup
 
 **Source of truth:** `package.json`, `server.ts`, `.env.example`, `vite.config.ts`, `SDK/client/python/licenx/pyproject.toml`. The following commands were checked against declared scripts, **not executed during this docs-only audit**.
@@ -11,7 +17,7 @@ npm ci
 npm run dev
 ```
 
-`npm run dev` executes `tsx server.ts`; the non-production Node app mounts Vite middleware and shared API routes. Configure only your own disposable database and private development secrets; inspect `.env.example` and [Configuration reference](../reference/configuration-reference.md).
+`npm run dev` executes `tsx server.ts`; the non-production Node app mounts Vite middleware and shared API routes. Configure only your own disposable database and private development secrets; inspect `.env.example` and [Configuration reference](https://github.com/vibtoolshq/LicenX/blob/main/docs/reference/configuration-reference.md).
 
 ## TypeScript checks and build
 
@@ -36,4 +42,4 @@ Use a Python version supported by the installed SDK and its dependencies. Never 
 
 Use ephemeral test databases/fixtures. PostgreSQL integration tests require a dedicated database with project-specific test naming; do not substitute production `DATABASE_URL`. No `.env`, real keys, legacy local DB file or `notes/` content belongs in version control.
 
-[Testing](testing.md) · [Install VPS](../users/installation.md).
+[Testing](testing.md) · [Install VPS](https://github.com/vibtoolshq/LicenX/blob/main/docs/users/installation.md).

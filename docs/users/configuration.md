@@ -1,3 +1,9 @@
+---
+title: "Configuration and site management"
+order: 30
+draft: false
+---
+
 # Configuration and site management
 
 ## Site Settings
@@ -16,6 +22,6 @@ The **Public → Nav Menu** and **Public → Tools** tabs maintain versioned pub
 
 ## Runtime configuration
 
-Environment names, defaults and feature gates are in [Configuration reference](../reference/configuration-reference.md). Do not copy a populated `.env` into documentation or Git. `README.md`, `.env.example`, `deploy/env.vps.example`, `compose.yaml` and `src/server/db.ts` are implementation evidence.
+Environment names, defaults and feature gates are in [Configuration reference](https://github.com/vibtoolshq/LicenX/blob/main/docs/reference/configuration-reference.md). Do not copy a populated `.env` into documentation or Git. `README.md`, `.env.example`, `deploy/env.vps.example`, `compose.yaml` and `src/server/db.ts` are implementation evidence.
 
 **Source:** `src/components/SiteSettingsTab.tsx`, `src/components/SettingsTab.tsx`, `src/types.ts`, `src/server/publicCatalog.ts:185-257`.

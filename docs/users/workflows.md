@@ -1,3 +1,9 @@
+---
+title: "Real user workflows"
+order: 50
+draft: false
+---
+
 # Real user workflows
 
 ## Distribute licensed software

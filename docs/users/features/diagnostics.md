@@ -1,3 +1,9 @@
+---
+title: "Diagnostics, audit logs and live validator"
+order: 48
+draft: false
+---
+
 # Diagnostics, audit logs and live validator
 
 ## Server diagnostics

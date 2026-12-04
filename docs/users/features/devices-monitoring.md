@@ -1,3 +1,9 @@
+---
+title: "Device management, live monitor and audit trail"
+order: 43
+draft: false
+---
+
 # Device management, live monitor and audit trail
 
 LicenX associates client device fingerprints with licenses. The server tracks device status, first binding, last heartbeat, operating system/device name and IP details as available.
@@ -8,7 +14,7 @@ Use **HWID Locks** (`/vcon/devices`) to search devices, review the bound license
 
 ## App Statistics
 
-Opt-in App Statistics are per-device client-reported display data, not billing, license authorization or proof of liveness. SDK `report_stats()` uses a separate signed RAM-held reporting capability. **Manage Devices → App Statistics** shows values and report time, with a stale warning after one hour. The report API is `POST /api/v1/device/stats`; admin readout is `GET /api/licenses/:id/device-stats`. A report cannot renew the device lease. See [Python SDK](python-sdk.md) and [API reference](../../dev/api-reference.md).
+Opt-in App Statistics are per-device client-reported display data, not billing, license authorization or proof of liveness. SDK `report_stats()` uses a separate signed RAM-held reporting capability. **Manage Devices → App Statistics** shows values and report time, with a stale warning after one hour. The report API is `POST /api/v1/device/stats`; admin readout is `GET /api/licenses/:id/device-stats`. A report cannot renew the device lease. See [Python SDK](python-sdk.md) and [API reference](https://github.com/vibtoolshq/LicenX/blob/main/docs/dev/api-reference.md).
 
 ## Monitor activity
 

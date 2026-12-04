@@ -1,3 +1,9 @@
+---
+title: "Public license portal and self-service"
+order: 44
+draft: false
+---
+
 # Public license portal and self-service
 
 **URL:** `/` (also `/check` and `/home`), as routed by `src/App.tsx:36-43`. No administrator account is needed to open the page. Whether particular actions work is controlled by Site Settings.

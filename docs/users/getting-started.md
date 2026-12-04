@@ -1,3 +1,9 @@
+---
+title: "Getting started with LicenX"
+order: 10
+draft: false
+---
+
 # Getting started with LicenX
 
 **Who is this for?** First-time system owners, administrators, and software distributors. For deployment commands and prerequisites see [Installation](installation.md).

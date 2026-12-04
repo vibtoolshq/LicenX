@@ -1,3 +1,10 @@
+---
+title: "LicenX Developer Guide"
+order: 0
+draft: false
+description: "Developer and operator reference for the LicenX server architecture, REST APIs, Python SDK integration, database, security, deployment and testing."
+---
+
 # Developer and operator reference
 
 LicenX's implementation is a React browser UI, shared TypeScript server logic, an Express/Node VPS runtime, a separate Cloudflare adapter, and one maintained Python SDK. Use the source evidence links when modifying it.
@@ -14,4 +21,4 @@ LicenX's implementation is a React browser UI, shared TypeScript server logic, a
 | Tests, fixtures and CI | [Testing](testing.md) |
 | Contribution and docs maintenance | [Contributing](contributing.md) |
 
-For exact runtime switches and environment variable names see [Configuration reference](../reference/configuration-reference.md). For the current audit coverage and non-verified areas see [Coverage](../reference/audit-coverage.md).
+For exact runtime switches and environment variable names see [Configuration reference](https://github.com/vibtoolshq/LicenX/blob/main/docs/reference/configuration-reference.md). For the current audit coverage and non-verified areas see [Coverage](https://github.com/vibtoolshq/LicenX/blob/main/docs/reference/audit-coverage.md).

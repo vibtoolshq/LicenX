@@ -1,3 +1,9 @@
+---
+title: "Encrypted full-system backup and restore"
+order: 47
+draft: false
+---
+
 # Encrypted full-system backup and restore
 
 **UI:** Administration → **Backup** (`/vcon/backup`). Available in the Node/PostgreSQL VPS deployment with configured local storage. It is separate from legacy R2 CSV/license backup functions.
