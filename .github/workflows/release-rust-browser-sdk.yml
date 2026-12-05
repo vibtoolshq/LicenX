@@ -142,7 +142,8 @@ jobs:
           set -euo pipefail
           [[ "$PR_NUMBER" =~ ^[1-9][0-9]*$ ]]
           test "$PR_NUMBER" = 5
-          test "$(git rev-parse HEAD^)" = c83187e6458ef01babad63167d8338dde2776a18
+          test "$(git rev-parse HEAD^)" = 2264042526a0d86d357e17772bae752c407f9e13
+          test "$(git diff --name-status 2264042526a0d86d357e17772bae752c407f9e13 HEAD)" = "$(printf 'M\t.github/workflows/release-rust-browser-sdk.yml')"
           test "$(git ls-remote origin refs/tags/$SDK_TAG | cut -f1)" = c83187e6458ef01babad63167d8338dde2776a18
           test "$(git rev-parse c83187e6458ef01babad63167d8338dde2776a18^{tree})" = d1b27b6054d8f0275db5b060bf9e890ec3ef6cad
           test "$(git diff --name-status c83187e6458ef01babad63167d8338dde2776a18 HEAD)" = "$(printf 'M\t.github/workflows/release-rust-browser-sdk.yml')"
@@ -221,8 +222,8 @@ jobs:
         run: |
           set -euo pipefail
           cd "$RUNNER_TEMP/qualified"
-          gh release create "$SDK_TAG" --draft --verify-tag --title "LicenX Rust and Browser SDK v1.0.0" --notes 'Exact qualified artifacts from CI 47496289554. Rust crates are GitHub-only; crates.io publication deferred. Browser package is unscoped npm licenx v1.0.0, metadata-only repack from the accepted runtime artifact. Python and production deployment unchanged. Stable Rust 1.93.0 qualified; see included provenance and advisory disposition.' ./*
-          id=$(gh release view "$SDK_TAG" --json databaseId --jq '.databaseId')
+          gh release create "$SDK_TAG" --repo "$GITHUB_REPOSITORY" --draft --verify-tag --title "LicenX Rust and Browser SDK v1.0.0" --notes 'Exact qualified artifacts from CI 47496289554. Rust crates are GitHub-only; crates.io publication deferred. Browser package is unscoped npm licenx v1.0.0, metadata-only repack from the accepted runtime artifact. Python and production deployment unchanged. Stable Rust 1.93.0 qualified; see included provenance and advisory disposition.' ./*
+          id=$(gh release view "$SDK_TAG" --repo "$GITHUB_REPOSITORY" --json databaseId --jq '.databaseId')
           gh api "repos/$GITHUB_REPOSITORY/releases/$id" > "$RUNNER_TEMP/release.json"
           python3 - <<'PY'
           import os,pathlib,json,hashlib
@@ -257,7 +258,7 @@ jobs:
           url='https://registry.npmjs.org/licenx/-/licenx-1.0.0.tgz'
           curl --fail --silent --show-error --retry 5 --retry-all-errors --location --proto '=https' --proto-redir '=https' "$url" -o "$RUNNER_TEMP/npm-published.tgz"
           echo "$TARBALL_HASH  $RUNNER_TEMP/npm-published.tgz" | sha256sum -c
-          gh release edit "$SDK_TAG" --draft=false
+          gh release edit "$SDK_TAG" --repo "$GITHUB_REPOSITORY" --draft=false
           gh api "repos/$GITHUB_REPOSITORY/releases/tags/$SDK_TAG" > "$RUNNER_TEMP/published.json"
           python3 - <<'PY'
           import os,json,pathlib,hashlib
