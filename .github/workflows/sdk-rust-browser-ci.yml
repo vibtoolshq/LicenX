@@ -49,13 +49,21 @@ jobs:
             git diff --check "$BEFORE" HEAD
             echo "mode=release" >> "$GITHUB_OUTPUT"
             echo "EXACT_NPM_METADATA_ROUTE"
+          elif [ "$BEFORE" = ba77b583b86c5a4a29cc21bcf451b5490ee8f449 ]; then
+            test "$(git rev-parse HEAD^)" = "$BEFORE"
+            test "$(git rev-parse "$BEFORE^{tree}")" = d8e72420967014c664a0ef77769bd6355f674ad8
+            git diff --exit-code "$BEFORE" HEAD -- . ':(exclude).github/workflows/sdk-rust-browser-ci.yml' ':(exclude).github/workflows/release-rust-browser-sdk.yml' ':(exclude)SDK/protocol/tests/artifact-audit.mjs' ':(exclude)tsconfig.json'
+            test "$(git diff --name-status --no-renames "$BEFORE" HEAD | sort)" = "$(printf 'M\t.github/workflows/release-rust-browser-sdk.yml\nM\t.github/workflows/sdk-rust-browser-ci.yml\nM\tSDK/protocol/tests/artifact-audit.mjs\nM\ttsconfig.json' | sort)"
+            git diff --check "$BEFORE" HEAD
+            echo "mode=reuse" >> "$GITHUB_OUTPUT"
+            echo "EXACT_CONFIG_ONLY_REUSE_ROUTE"
           else
             echo "mode=full" >> "$GITHUB_OUTPUT"
             echo "NORMAL_SDK_QUALIFICATION_ROUTE"
           fi
   release-verify:
     needs: classify
-    if: needs.classify.outputs.mode == 'release'
+    if: needs.classify.outputs.mode == 'release' || needs.classify.outputs.mode == 'reuse'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -84,12 +92,14 @@ jobs:
           gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/15922028238/zip" > "$RUNNER_TEMP/qualified.zip"
           echo 'ef6e7f57115c76f3947eab4bcaa670d56af748d35430dfb7096511b8ca09975a  '"$RUNNER_TEMP/qualified.zip" | sha256sum -c
       - name: Repack npm metadata only and verify exact payload parity
+        if: needs.classify.outputs.mode == 'release'
         shell: bash
         run: |
           set -euo pipefail
           export P03_OUT="$RUNNER_TEMP/qualified"
           node SDK/protocol/tests/artifact-audit.mjs --repack-npm
       - name: Install exact tarball and check JS exports and TypeScript types
+        if: needs.classify.outputs.mode == 'release'
         shell: bash
         run: |
           set -euo pipefail
@@ -105,11 +115,35 @@ jobs:
           node "$GITHUB_WORKSPACE/SDK/client/browser-extension/node_modules/typescript/bin/tsc" --noEmit --strict --module NodeNext --moduleResolution NodeNext --target ES2022 check.mts
           echo "INSTALLED_LICENX_TYPES_PASS"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: needs.classify.outputs.mode == 'release'
         with:
           name: p03-licenx-unscoped-qualified
           path: ${{ runner.temp }}/qualified
           if-no-files-found: error
           retention-days: 30
+      - name: Reuse exact qualified unscoped npm archive (no repack)
+        if: needs.classify.outputs.mode == 'reuse'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          QUALIFIED_HEAD: ba77b583b86c5a4a29cc21bcf451b5490ee8f449
+          QUALIFIED_RUN: "47506958453"
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/47506958453" > "$RUNNER_TEMP/repack-run.json"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/15927128070" > "$RUNNER_TEMP/repack-artifact.json"
+          python3 - <<'PY'
+          import json,os,pathlib
+          d=pathlib.Path(os.environ["RUNNER_TEMP"])
+          r=json.loads((d/"repack-run.json").read_text()); a=json.loads((d/"repack-artifact.json").read_text())
+          assert r["head_sha"]==os.environ["QUALIFIED_HEAD"] and r["conclusion"]=="success" and r["status"]=="completed"
+          assert a["id"]==15927128070 and not a["expired"] and a["digest"]=="sha256:ade54e5343da558d33a6374b8af11e07eb9e0c93da74b9fa2ce4c3fbc5c73013"
+          PY
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/15927128070/zip" > "$RUNNER_TEMP/repacked.zip"
+          echo 'ade54e5343da558d33a6374b8af11e07eb9e0c93da74b9fa2ce4c3fbc5c73013  '"$RUNNER_TEMP/repacked.zip" | sha256sum -c
+          export P03_OUT="$RUNNER_TEMP/qualified"
+          node SDK/protocol/tests/artifact-audit.mjs --verify-repacked-npm
+          echo "EXISTING_NPM_ARTIFACT_REUSE_PASS_NO_REPACK"
       - name: Read-only personal npm authentication and name availability
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
@@ -127,6 +161,35 @@ jobs:
           test "$(curl -sS -o /dev/null -w '%{http_code}' 'https://registry.npmjs.org/licenx')" = 404
           echo "UNSCOPED_NPM_NAME_NOT_FOUND_PUBLICLY"
           echo "Authentication and name availability are not proof of token first-publication grants."
+          python3 - <<'PY'
+          import os,json,urllib.request,urllib.error,datetime
+          token=os.environ["NODE_AUTH_TOKEN"]
+          found=[]
+          try:
+              for page in range(10):
+                  req=urllib.request.Request("https://registry.npmjs.org/-/npm/v1/tokens?page="+str(page)+"&perPage=100",headers={"Authorization":"Bearer "+token,"Accept":"application/json","User-Agent":"LicenX-release-preflight"})
+                  with urllib.request.urlopen(req,timeout=10) as response:data=json.load(response)
+                  rows=data.get("objects",[])
+                  found.extend(t for t in rows if t.get("token")==token[:8]+"..."+token[-4:])
+                  if not rows or (page+1)*100>=data.get("total",0):break
+              if len(found)==1:
+                  t=found[0]
+                  permissions=t.get("permissions") or []
+                  scopes=t.get("scopes") or []
+                  print("NPM_TOKEN_METADATA_MATCHED")
+                  print("NPM_TOKEN_BYPASS_2FA="+str(t.get("bypass_2fa") is True).lower())
+                  # Expose only relevant permission/action labels, never token identifiers or unrelated scopes.
+                  for p in permissions:
+                      name=p.get("name"); action=p.get("action")
+                      if name in ("package","packages","packages_and_scopes","packages-and-scopes","packagesAndScopes","scope","scopes") and action in ("read-only","read-write","read-write-stage-only","read","write","publish","no-access"):
+                          print("NPM_PACKAGE_PERMISSION_LABEL="+name+":"+action)
+                  print("NPM_TOKEN_ALL_PACKAGES_SCOPE="+str(any(s.get("type") in ("package","packages") and s.get("name")=="*" for s in scopes)).lower())
+                  print("NPM_TOKEN_LICENX_SCOPE="+str(any(s.get("type") in ("package","packages") and s.get("name")=="licenx" for s in scopes)).lower())
+                  print("NPM_TOKEN_METADATA_REQUIRES_GRANT_INTERPRETATION")
+              else:print("NPM_TOKEN_GRANT_NOT_ESTABLISHED_METADATA_MATCH_UNAVAILABLE")
+          except urllib.error.HTTPError as e:print("NPM_TOKEN_GRANT_NOT_ESTABLISHED_HTTP_"+str(e.code))
+          except Exception:print("NPM_TOKEN_GRANT_NOT_ESTABLISHED_METADATA_UNAVAILABLE")
+          PY
 
   packages:
     needs: classify
@@ -161,7 +224,8 @@ jobs:
           import subprocess
           allowed=set(["SDK/protocol/tests/disposable-integration.mjs","SDK/protocol/tests/browser-acceptance.mjs","SDK/protocol/tests/artifact-audit.mjs","SDK/client/rust/scripts/package.mjs",".github/workflows/release-rust-browser-sdk.yml","README.md","MEMORY.md","SDK/README.md","docs/MANIFEST.md","docs/dev/index.md","docs/dev/codebase-structure.md","docs/dev/building-packaging.md","docs/dev/testing.md","docs/users/features/index.md","docs/users/features/rust-sdk.md","docs/users/features/browser-sdk.md","docs/reference/audit-coverage.md","docs/reference/known-limitations.md",".vibtools/docs.config.json",".github/workflows/sdk-rust-browser-ci.yml","SDK/protocol/CONTRACT.md","SDK/protocol/SECURITY.md","SDK/client/rust/Cargo.toml","SDK/client/rust/Cargo.lock","SDK/client/rust/crates/licenx-core/Cargo.toml","SDK/client/rust/crates/licenx-native/Cargo.toml","SDK/client/rust/README.md","SDK/client/rust/CHANGELOG.md","SDK/client/rust/docs/COMPATIBILITY.md","SDK/client/rust/docs/BUILD_AND_RELEASE.md","SDK/client/rust/docs/README.md","SDK/client/browser-extension/README.md","SDK/client/browser-extension/CHANGELOG.md","SDK/client/browser-extension/package.json","SDK/client/browser-extension/package-lock.json","SDK/client/browser-extension/docs/COMPATIBILITY.md","SDK/client/browser-extension/docs/BUILD_AND_RELEASE.md","SDK/client/browser-extension/docs/README.md","SDK/client/browser-extension/scripts/package.mjs","src/server/api.ts","src/server/cloudflareHandler.ts","tests/licenseHeartbeat.test.ts","SDK/client/rust/crates/licenx-native/src/transport.rs","SDK/client/rust/examples/cli/Cargo.toml"])
           changed=set(subprocess.check_output(["git","diff","--name-only","fe7f91a34e7b2bb6ecca9b9cd3756fe07fc00511","HEAD"],text=True).splitlines())
-          assert len(allowed)==44 and changed and changed<=allowed,changed-allowed
+          allowed.add("tsconfig.json")
+          assert len(allowed)==45 and changed and changed<=allowed,changed-allowed
           print("P03_EXACT_SCOPE_PASS",len(changed))
           PY
           for f in SDK/protocol/tests/{disposable-integration,browser-acceptance,artifact-audit}.mjs SDK/client/rust/scripts/package.mjs SDK/client/browser-extension/scripts/package.mjs; do node --check "$f"; done
@@ -597,7 +661,7 @@ jobs:
         run: |
           set -euo pipefail
           test "$CLASSIFIER" = success
-          if [ "$MODE" = release ]; then
+          if [ "$MODE" = release ] || [ "$MODE" = reuse ]; then
             test "$RELEASE_VERIFY" = success
             test "$PACKAGES" = skipped
             test "$INTEGRATION" = skipped

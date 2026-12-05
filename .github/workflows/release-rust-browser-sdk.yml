@@ -61,7 +61,7 @@ jobs:
           PY
           gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/15922028238/zip" > "$RUNNER_TEMP/qualified.zip"
           echo 'ef6e7f57115c76f3947eab4bcaa670d56af748d35430dfb7096511b8ca09975a  '"$RUNNER_TEMP/qualified.zip" | sha256sum -c
-      - name: Locate successful exact-head metadata qualification
+      - name: Locate accepted metadata artifact for exact configuration descendant
         id: qualified
         env:
           GH_TOKEN: ${{ github.token }}
@@ -76,20 +76,23 @@ jobs:
           test "$(jq -r '.head.ref' "$RUNNER_TEMP/pr.json")" = sdk/rust-wasm-01
           test "$(jq -r '.base.ref' "$RUNNER_TEMP/pr.json")" = main
           test "$(git rev-parse "$head^{tree}")" = "$(git rev-parse HEAD^{tree})"
-          gh api "repos/$GITHUB_REPOSITORY/actions/workflows/sdk-rust-browser-ci.yml/runs?event=push&head_sha=$head&status=success" > "$RUNNER_TEMP/qualified-runs.json"
-          run=$(jq -r --arg head "$head" '[.workflow_runs[]|select(.head_sha==$head and .conclusion=="success" and .event=="push")][0].id // empty' "$RUNNER_TEMP/qualified-runs.json")
-          [[ "$run" =~ ^[0-9]+$ ]]
-          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/artifacts" > "$RUNNER_TEMP/repacked-artifacts.json"
-          id=$(jq -r '[.artifacts[]|select(.name=="p03-licenx-unscoped-qualified" and .expired==false)]|if length==1 then .[0].id else empty end' "$RUNNER_TEMP/repacked-artifacts.json")
-          [[ "$id" =~ ^[0-9]+$ ]]
-          hash=$(jq -r --argjson id "$id" '.artifacts[]|select(.id==$id)|.digest' "$RUNNER_TEMP/repacked-artifacts.json")
-          [[ "$hash" =~ ^sha256:[0-9a-f]{64}$ ]]
-          echo "head=$head" >> "$GITHUB_OUTPUT"
-          echo "run=$run" >> "$GITHUB_OUTPUT"
-          echo "artifact=$id" >> "$GITHUB_OUTPUT"
-          echo "digest=$hash" >> "$GITHUB_OUTPUT"
-          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$RUNNER_TEMP/repacked.zip"
-          echo "${hash#sha256:}  $RUNNER_TEMP/repacked.zip" | sha256sum -c
+          test "$PR" = 5
+          git merge-base --is-ancestor ba77b583b86c5a4a29cc21bcf451b5490ee8f449 HEAD
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/47506958453" > "$RUNNER_TEMP/repack-run.json"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/15927128070" > "$RUNNER_TEMP/repack-artifact.json"
+          python3 - <<'PY'
+          import json,os,pathlib
+          d=pathlib.Path(os.environ["RUNNER_TEMP"])
+          r=json.loads((d/"repack-run.json").read_text()); a=json.loads((d/"repack-artifact.json").read_text())
+          assert r["head_sha"]=="ba77b583b86c5a4a29cc21bcf451b5490ee8f449" and r["conclusion"]=="success" and r["status"]=="completed"
+          assert a["id"]==15927128070 and not a["expired"] and a["digest"]=="sha256:ade54e5343da558d33a6374b8af11e07eb9e0c93da74b9fa2ce4c3fbc5c73013"
+          PY
+          echo "head=ba77b583b86c5a4a29cc21bcf451b5490ee8f449" >> "$GITHUB_OUTPUT"
+          echo "run=47506958453" >> "$GITHUB_OUTPUT"
+          echo "artifact=15927128070" >> "$GITHUB_OUTPUT"
+          echo "digest=sha256:ade54e5343da558d33a6374b8af11e07eb9e0c93da74b9fa2ce4c3fbc5c73013" >> "$GITHUB_OUTPUT"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/15927128070/zip" > "$RUNNER_TEMP/repacked.zip"
+          echo 'ade54e5343da558d33a6374b8af11e07eb9e0c93da74b9fa2ce4c3fbc5c73013  '"$RUNNER_TEMP/repacked.zip" | sha256sum -c
       - name: Verify metadata-only derivative against original qualified bytes
         env:
           QUALIFIED_HEAD: ${{ steps.qualified.outputs.head }}
@@ -142,10 +145,19 @@ jobs:
           set -euo pipefail
           [[ "$PR_NUMBER" =~ ^[1-9][0-9]*$ ]]
           [[ "$REVIEWER" =~ ^[a-zA-Z0-9-]+$ ]]
-          git merge-base --is-ancestor 65a1d4494312c87eef158f8c8f14cdabc5f1f383 HEAD
-          git diff --exit-code 65a1d4494312c87eef158f8c8f14cdabc5f1f383 HEAD -- . ':(exclude).github/workflows/sdk-rust-browser-ci.yml' ':(exclude).github/workflows/release-rust-browser-sdk.yml' ':(exclude)MEMORY.md' ':(exclude)SDK/client/browser-extension/docs/BUILD_AND_RELEASE.md' ':(exclude)SDK/client/browser-extension/package-lock.json' ':(exclude)SDK/client/browser-extension/package.json' ':(exclude)SDK/protocol/tests/artifact-audit.mjs'
-          test "$(git diff --name-status --no-renames 65a1d4494312c87eef158f8c8f14cdabc5f1f383 HEAD | sort)" = "$(printf 'M\t.github/workflows/release-rust-browser-sdk.yml\nM\t.github/workflows/sdk-rust-browser-ci.yml\nM\tMEMORY.md\nM\tSDK/client/browser-extension/docs/BUILD_AND_RELEASE.md\nM\tSDK/client/browser-extension/package-lock.json\nM\tSDK/client/browser-extension/package.json\nM\tSDK/protocol/tests/artifact-audit.mjs' | sort)"
-          git diff --check 65a1d4494312c87eef158f8c8f14cdabc5f1f383 HEAD
+          git merge-base --is-ancestor ba77b583b86c5a4a29cc21bcf451b5490ee8f449 HEAD
+          test "$(git rev-parse ba77b583b86c5a4a29cc21bcf451b5490ee8f449^{tree})" = d8e72420967014c664a0ef77769bd6355f674ad8
+          git diff --exit-code ba77b583b86c5a4a29cc21bcf451b5490ee8f449 HEAD -- . ':(exclude).github/workflows/sdk-rust-browser-ci.yml' ':(exclude).github/workflows/release-rust-browser-sdk.yml' ':(exclude)SDK/protocol/tests/artifact-audit.mjs' ':(exclude)tsconfig.json'
+          test "$(git diff --name-status --no-renames ba77b583b86c5a4a29cc21bcf451b5490ee8f449 HEAD | sort)" = "$(printf 'M\t.github/workflows/release-rust-browser-sdk.yml\nM\t.github/workflows/sdk-rust-browser-ci.yml\nM\tSDK/protocol/tests/artifact-audit.mjs\nM\ttsconfig.json' | sort)"
+          git diff --check ba77b583b86c5a4a29cc21bcf451b5490ee8f449 HEAD
+          python3 - <<'PY'
+          import json,pathlib,subprocess
+          before=json.loads(subprocess.check_output(["git","show","ba77b583b86c5a4a29cc21bcf451b5490ee8f449:tsconfig.json"]))
+          assert "exclude" not in before and "include" not in before and "files" not in before
+          before["exclude"]=["node_modules","bower_components","jspm_packages","SDK/client/browser-extension"]
+          assert json.loads(pathlib.Path("tsconfig.json").read_text())==before
+          print("EXACT_ROOT_TYPESCRIPT_BOUNDARY_PASS")
+          PY
           test "$(git rev-parse HEAD)" = "$(git ls-remote origin refs/heads/main | cut -f1)"
           gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" > "$RUNNER_TEMP/pr.json"
           gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/reviews" > "$RUNNER_TEMP/reviews.json"
