@@ -17,6 +17,8 @@ draft: false
 | Encrypted local/R2 backup/restore | [Backups](backups.md) | Implemented; restore must be tested separately |
 | Server diagnostic probes, SDK diagnostic ingestion | [Diagnostics and validation](diagnostics.md) | Implemented; test tools can be stateful |
 | Supported Python integration | [Python SDK](python-sdk.md) | Implemented; current 1.2.9 package |
+| Rust integration candidate | [Rust SDK](rust-sdk.md) | Candidate; no registry release |
+| Browser extension integration candidate | [Browser WASM SDK](browser-sdk.md) | Candidate; HTTPS only |
 | Optional realtime lease and admin updates | [Realtime](realtime.md) | Implemented source; runtime gates may be OFF |
 
 **Meaning of “implemented”:** source contains a reachable handler/UI/service. It does **not** mean full live production lifecycle, payment checkout, backup restore or every optional deployment mode was acceptance-tested. See [Audit coverage](https://github.com/vibtoolshq/LicenX/blob/main/docs/reference/audit-coverage.md).

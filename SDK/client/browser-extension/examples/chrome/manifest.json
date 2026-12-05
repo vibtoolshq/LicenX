@@ -1,0 +1,23 @@
+{
+  "manifest_version": 3,
+  "name": "LicenX SDK Example",
+  "version": "1.0.0",
+  "description": "Local WASM signed HTTPS license integration",
+  "permissions": [
+    "storage",
+    "alarms"
+  ],
+  "host_permissions": [
+    "https://license.example.invalid/*"
+  ],
+  "action": {
+    "default_popup": "popup.html"
+  },
+  "content_security_policy": {
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'none';"
+  },
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  }
+}

@@ -657,6 +657,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "licenx-wasm"
+version = "1.0.0"
+dependencies = [
+ "getrandom 0.2.17",
+ "licenx-core",
+ "serde_json",
+ "wasm-bindgen",
+]
+
+[[package]]
 name = "litemap"
 version = "0.8.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"

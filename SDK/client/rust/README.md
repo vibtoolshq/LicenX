@@ -9,4 +9,4 @@ Workspace:
 - crates/licenx-native: HTTPS/WSS, identity, worker, redacted diagnostics and explicit stats.
 - examples/cli: host-piped key; validates, pings, then explicitly releases.
 
-The SDK is not a trusted enforcement boundary against a modified client. Never distribute a server private key. No plaintext license-key persistence or automatic migration from Python HWID. WASM and browser support are not implemented in Phase-01.
+The SDK is not a trusted enforcement boundary against a modified client. Never distribute a server private key. No plaintext license-key persistence or automatic migration from Python HWID. The separate [browser extension adapter](../browser-extension/README.md) is included in the Phase-02 candidate; native WSS remains unchanged.

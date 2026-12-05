@@ -1,0 +1,10 @@
+{
+  "server_url": "https://license.example.invalid",
+  "public_key_pem": "REPLACE_WITH_TRUSTED_PUBLIC_PEM",
+  "app_name": "your-app",
+  "app_version": "1.0.0",
+  "ping_interval_seconds": 1200,
+  "offline_grace_seconds": 0,
+  "request_timeout_seconds": 10,
+  "useWebSocket": false
+}

@@ -17,6 +17,8 @@ const snapshot={type:'license.snapshot',version:10,app_id:'app-fixture',license_
 const event={type:'license.state_changed',event_id:'11',version:11,event_type:'license.changed',
   app_id:'app-fixture',license_id:'license-fixture',device_id:'device-fixture',issued_at:t+1000,expires_at:t+31000};
 const cases={login,heartbeat,denial,snapshot,event,
+  browser_login:{...login,hwid:fixture.browser_hwid},
+  browser_wrong_hwid:{...login,hwid:'HWID-WB-ffffffffffffffffffffffffffffffff'},
   wrong_scope:{...event,device_id:'another-device',version:12,event_id:'12'},
   expired_event:{...event,issued_at:t-60000,expires_at:t-30000},
   stale_snapshot:{...snapshot,version:9},

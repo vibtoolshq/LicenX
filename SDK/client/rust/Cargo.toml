@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/licenx-core", "crates/licenx-native", "examples/cli"]
+members = ["crates/licenx-core", "crates/licenx-native", "crates/licenx-wasm", "examples/cli"]
 resolver = "3"
 
 [workspace.package]
@@ -19,3 +19,10 @@ thiserror = "2.0"
 url = "2.5"
 licenx-core = { path = "crates/licenx-core", version = "=1.0.0" }
 licenx-native = { path = "crates/licenx-native", version = "=1.0.0" }
+
+[profile.wasm-release]
+inherits = "release"
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true
