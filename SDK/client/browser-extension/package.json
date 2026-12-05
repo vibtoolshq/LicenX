@@ -1,5 +1,5 @@
 {
-  "name": "@vibtoolshq/licenx-browser",
+  "name": "licenx",
   "version": "1.0.0",
   "description": "LicenX browser extension SDK with local WASM and signed HTTPS",
   "type": "module",
