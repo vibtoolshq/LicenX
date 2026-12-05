@@ -3,10 +3,10 @@ import assert from "node:assert/strict";
 import {chromium} from "playwright";
 import {mkdtempSync,readFileSync,writeFileSync,cpSync,rmSync,readdirSync,statSync,mkdirSync} from "node:fs";
 import {spawn,execFileSync} from "node:child_process";
-import {join,resolve} from "node:path";
+import {join,resolve,dirname} from "node:path";
 import {tmpdir} from "node:os";
 import {createServer} from "node:https";
-import {createHash} from "node:crypto";
+import {createHash,randomBytes} from "node:crypto";
 import {setTimeout as sleep} from "node:timers/promises";
 const config={server_url:process.env.LICENX_MOCK_URL!,public_key_pem:readFileSync(process.env.LICENX_MOCK_KEY!,"utf8"),app_name:"fixture",app_version:"1.0.0",ping_interval_seconds:60,request_timeout_seconds:3,useWebSocket:false};
 const ca=process.env.LICENX_MOCK_CA!,temp=mkdtempSync(join(tmpdir(),"licenx-browser-"));
@@ -39,7 +39,7 @@ test("package manifest, local WASM, artifact inventory and checksums",()=>{
  }
  const info=JSON.parse(readFileSync("dist/build-info.json","utf8"));assert(info.rawBytes>0&&info.gzipBytes>0);console.log("PACKAGED_WASM="+JSON.stringify(info));
 });
-function fixture(browser:string){
+function fixture(browser:string,relay?:{url:string;token:string}){
  const dir=join(temp,browser);cpSync(resolve("pkg",browser),dir,{recursive:true});
  const m=JSON.parse(readFileSync(join(dir,"manifest.json"),"utf8"));
  // Test-only loopback hosts. Shipped manifest has only one placeholder host.
@@ -57,8 +57,10 @@ function fixture(browser:string){
  writeFileSync(join(dir,"probe.html"),'<!doctype html><html><body>'+probe+'</body></html>');
  // The local test script runs inside the actual extension CSP. No licensing
  // code is injected through DevTools; the test driver communicates via DOM.
- const source='import {Client} from "./dist/index.js";\nconst config='+JSON.stringify(config)+';\nconst untrusted='+JSON.stringify(untrustedUrl)+';\n'+
+ let source='import {Client} from "./dist/index.js";\nconst config='+JSON.stringify(config)+';\nconst untrusted='+JSON.stringify(untrustedUrl)+';\n'+
  'const api=globalThis.browser??globalThis.chrome;const e=document.getElementById("qualification");\n'+
+ // Evaluate CSP at ordinary page load before any DevTools command or test event.
+ 'let cspBlocked=false;try{new Function("return true")();}catch{cspBlocked=true;}\n'+
  'e.dataset.ready="yes";e.addEventListener("qualify",async()=>{try{const q=JSON.parse(e.dataset.input);let v;\n'+
  'if(q.op==="message")v=await api.runtime.sendMessage(q.message);\n'+
  'else if(q.op==="identity"){const all=await api.storage.local.get(null);v=Object.entries(all).filter(([k])=>k.startsWith("licenx.identity."));}\n'+
@@ -66,11 +68,20 @@ function fixture(browser:string){
  'else if(q.op==="boot")v=(await api.storage.session.get("qualification.boot"))["qualification.boot"];\n'+
  'else if(q.op==="alarm"){await api.storage.session.remove("qualification.alarm");await api.alarms.create("licenx.signed-heartbeat",{delayInMinutes:0.5});v=true;}\n'+
  'else if(q.op==="alarmSeen")v=Boolean((await api.storage.session.get("qualification.alarm"))["qualification.alarm"]);\n'+
- 'else if(q.op==="csp"){try{new Function("return true")();v=false;}catch{v=true;}}\n'+
+ 'else if(q.op==="csp")v=cspBlocked;\n'+
  'else if(q.op==="missingPermission"){try{await Client.create({...config,server_url:"https://denied.invalid"});v="unexpected";}catch(x){v=x.message;}}\n'+
  'else if(q.op==="wrongHost"||q.op==="untrusted"){const c=await Client.create({...config,server_url:q.op==="wrongHost"?config.server_url.replace("localhost","127.0.0.1"):untrusted});try{await c.login("FIXTURE-TLS-NEGATIVE");v="unexpected";}catch(x){v=x.message;}if(await c.isAuthenticated())throw Error("TLS_NEGATIVE_AUTHORIZED");}\n'+
  'else if(q.op==="corrupt"){const name="corrupt-identity";const hash=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(JSON.stringify([new URL(config.server_url).origin,name])));const k="licenx.identity."+Array.from(new Uint8Array(hash),x=>x.toString(16).padStart(2,"0")).join("");await api.storage.local.set({[k]:"corrupt"});try{await Client.create({...config,app_name:name});v="unexpected";}catch(x){v=x.message;}finally{await api.storage.local.remove(k);}}\n'+
  'else throw Error("unknown test");e.dataset.output=JSON.stringify({value:v});}catch(x){e.dataset.output=JSON.stringify({error:typeof x==="string"?x:x.message});}});';
+ if(relay){
+  // The driver installs the extension normally. Firefox rejects WebDriver
+  // execution in privileged extension pages, so local test-only code drives
+  // the exact same assertions through an authenticated loopback HTTPS relay.
+  // This script and the relay are never included in SDK packages.
+  source+="\nconst relay="+JSON.stringify(relay)+";\n"+
+   'async function transmit(path,body){const res=await fetch(relay.url+path,{method:"POST",headers:{"Content-Type":"application/json"},credentials:"omit",redirect:"error",body:JSON.stringify({token:relay.token,...body})});if(!res.ok)throw Error("RELAY_HTTP");return res.json();}\n'+
+   'async function relayLoop(){try{const item=await transmit("/next",{origin:location.origin,path:location.pathname});if(item){let out;if(item.q.op==="navigate"){if(!["/popup.html","/probe.html"].includes(item.q.path))throw Error("BAD_TEST_PATH");out={value:true};}else{delete e.dataset.output;e.dataset.input=JSON.stringify(item.q);e.dispatchEvent(new Event("qualify"));const deadline=Date.now()+15000;while(e.dataset.output===undefined){if(Date.now()>deadline)throw Error("DOM_TEST_TIMEOUT");await new Promise(r=>setTimeout(r,25));}out=JSON.parse(e.dataset.output);}await transmit("/reply",{id:item.id,out});if(item.q.op==="navigate"){location.assign(item.q.path);return;}}}catch{}setTimeout(relayLoop,100);}\nvoid relayLoop();';
+ }
  writeFileSync(join(dir,"qualification.js"),source);return dir;
 }
 const script=(q:unknown,done:(v:unknown)=>void)=>{
@@ -131,7 +142,31 @@ async function chromePage():Promise<Page>{
  }catch(e){await context.close();throw e;}
 }
 async function firefoxPage():Promise<Page>{
- const dir=fixture("firefox"),profile=join(temp,"firefox-profile");mkdirSync(profile);
+ // The relay is test-only loopback TLS with the same disposable trusted CA.
+ // It carries enumerated test commands/results, not executable remote code.
+ const token=randomBytes(24).toString("hex");
+ type Pending={id:number;q:unknown;sent:boolean;done:(v:unknown)=>void};
+ let pending:Pending|undefined,seq=0,observedOrigin="",observedPath="";
+ const collector=createServer({key:readFileSync(join(dirname(ca),"server.key")),cert:readFileSync(join(dirname(ca),"server.crt"))},async(req,res)=>{
+  const reply=(status:number,body:unknown)=>{res.writeHead(status,{"Content-Type":"application/json","Cache-Control":"no-store"});res.end(JSON.stringify(body));};
+  try{
+   if(req.method!=="POST"){reply(405,null);return;}
+   let body="";for await(const chunk of req){body+=chunk.toString();if(body.length>65536){reply(413,null);return;}}
+   const x=JSON.parse(body);if(x.token!==token){reply(403,null);return;}
+   if(req.url==="/next"){
+    if(typeof x.origin==="string"&&x.origin.startsWith("moz-extension://")&&["/popup.html","/probe.html"].includes(x.path)){
+     observedOrigin=x.origin;observedPath=x.path;
+    }
+    if(pending&&!pending.sent){pending.sent=true;reply(200,{id:pending.id,q:pending.q});}
+    else reply(200,null);
+   }else if(req.url==="/reply"&&pending&&x.id===pending.id){
+    const p=pending;pending=undefined;reply(200,true);p.done(x.out);
+   }else reply(400,null);
+  }catch{reply(400,null);}
+ });
+ await new Promise<void>(ok=>collector.listen(0,"127.0.0.1",ok));
+ const relay={url:"https://localhost:"+(collector.address() as {port:number}).port,token};
+ const dir=fixture("firefox",relay),profile=join(temp,"firefox-profile");mkdirSync(profile);
  run("certutil",["-N","--empty-password","-d","sql:"+profile]);run("certutil",["-A","-d","sql:"+profile,"-n","LicenX Disposable CA","-t","C,,","-i",ca]);
  const archive=join(temp,"firefox-test.zip");run("zip",["-q","-r",archive,"."],dir);
  const port=process.env.LICENX_GECKO_PORT??"4444",endpoint="http://127.0.0.1:"+port;
@@ -140,42 +175,31 @@ async function firefoxPage():Promise<Page>{
   const response=await fetch(endpoint+path,{method,headers:{"Content-Type":"application/json"},body:body===undefined?undefined:JSON.stringify(body),signal:AbortSignal.timeout(60000)});
   const result=await response.json();if(!response.ok||result.value?.error)throw Error("WebDriver "+(result.value?.error??response.status)+": "+String(result.value?.message??"").slice(0,400));return result.value;
  }
+ const stopCollector=()=>new Promise<void>(ok=>{collector.close(()=>ok());collector.closeAllConnections();});
+ const waitForPage=async(path:string)=>{
+  for(let i=0;i<200;i++){if(observedOrigin&&observedPath===path)return;await sleep(100);}
+  throw Error("Firefox installed extension relay did not reach "+path);
+ };
+ const command=(q:unknown)=>new Promise<any>((resolve,reject)=>{
+  if(pending){reject(Error("concurrent test command"));return;}
+  const id=++seq;const timer=setTimeout(()=>{if(pending?.id===id)pending=undefined;reject(Error("Firefox extension test reply timeout"));},20000);
+  pending={id,q,sent:false,done:v=>{clearTimeout(timer);resolve(v);}};
+ });
  try{
   for(let i=0;i<100;i++){try{await request("GET","/status");break;}catch{if(i===99)throw Error("geckodriver unavailable");await sleep(100);}}
   const s=await request("POST","/session",{capabilities:{alwaysMatch:{browserName:"firefox",acceptInsecureCerts:false,
    "moz:firefoxOptions":{args:["-headless","-profile",profile],prefs:{"extensions.webextensions.uuids":JSON.stringify({[addonId]:uuid}),"extensions.background.idle.timeout":5000,"security.enterprise_roots.enabled":false}}}}});
   sid=s.sessionId;const route=(p:string)=>"/session/"+sid+p;
   assert.equal(await request("POST",route("/moz/addon/install"),{path:archive,temporary:true}),addonId);
-  await request("POST",route("/timeouts"),{script:20000,pageLoad:20000});
-  // Let the installed extension itself open its internal page using the
-  // normal WebExtension tabs API. WebDriver disallows direct moz-extension navigation.
-  let base="";
-  for(let i=0;i<100&&!base;i++){
-    for(const handle of await request("GET",route("/window/handles"))){
-      await request("POST",route("/window"),{handle});
-      const url=await request("GET",route("/url"));
-      if(typeof url==="string"&&url.startsWith("moz-extension://")&&url.endsWith("/popup.html")){
-        base=url.slice(0,-"/popup.html".length);break;
-      }
-    }
-    if(!base)await sleep(150);
-  }
-  if(!base)throw Error("Installed Firefox add-on did not open its internal tab");
-  const ready=async()=>{
-    for(let i=0;i<100;i++){const ok=await request("POST",route("/execute/sync"),{script:"return document.getElementById('qualification')?.dataset.ready === 'yes';",args:[]});if(ok)return;await sleep(150);}
-    throw Error("Firefox extension page not ready");
-  };
+  await waitForPage("/popup.html");const base=observedOrigin;
   const navigate=async(url:string)=>{
-    assert(url.startsWith(base+"/"));
-    await request("POST",route("/execute/sync"),{script:"window.location.assign(arguments[0]);",args:[url]});
-    for(let i=0;i<100;i++){if(await request("GET",route("/url"))===url)break;if(i===99)throw Error("Internal page transition failed");await sleep(100);}
-    await ready();
+    assert(url.startsWith(base+"/"));const path=url.slice(base.length);
+    const response=await command({op:"navigate",path});assert.equal(response.value,true);
+    await waitForPage(path);
   };
-  await ready();
-  return {origin:base,version:"Firefox "+s.capabilities.browserVersion,navigate,
-   command:q=>request("POST",route("/execute/async"),{script:"("+script.toString()+")(arguments[0],arguments[arguments.length-1]);",args:[q]}),
-   suspend:async()=>{await sleep(35_000);},close:async()=>{try{await request("DELETE",route(""));}finally{driver.kill();}}};
- }catch(e){if(sid)try{await request("DELETE","/session/"+sid);}catch{}driver.kill();throw e;}
+  return {origin:base,version:"Firefox "+s.capabilities.browserVersion,navigate,command,
+   suspend:async()=>{await sleep(35_000);},close:async()=>{try{await request("DELETE",route(""));}finally{driver.kill();await stopCollector();}}};
+ }catch(e){if(sid)try{await request("DELETE","/session/"+sid);}catch{}driver.kill();await stopCollector();throw e;}
 }
 test("actual Chromium MV3 installed extension",{timeout:240000},async()=>{const p=await chromePage();try{await qualification(p);}finally{await p.close();}});
 test("actual Firefox MV3 installed extension",{timeout:240000},async()=>{const p=await firefoxPage();try{await qualification(p);}finally{await p.close();}});

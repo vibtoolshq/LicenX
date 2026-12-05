@@ -18,7 +18,7 @@ permissions:
 # are byte-identical. Phase-03 restores the full integrated qualification.
 jobs:
   wasm:
-    if: github.event.before != '34c91cbdddfe8412cff2421b18db4c20e1502573'
+    if: github.event.before != '2696bc4ba8200cba3ec260a6fc9a6ece0928c51c'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -148,7 +148,7 @@ jobs:
 
   installed:
     needs: wasm
-    if: always() && (needs.wasm.result == 'success' || (needs.wasm.result == 'skipped' && github.event.before == '34c91cbdddfe8412cff2421b18db4c20e1502573'))
+    if: always() && (needs.wasm.result == 'success' || (needs.wasm.result == 'skipped' && github.event.before == '2696bc4ba8200cba3ec260a6fc9a6ece0928c51c'))
     permissions:
       contents: read
       actions: read
@@ -167,26 +167,26 @@ jobs:
         with:
           node-version: "22.22.0"
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
-        if: github.event.before != '34c91cbdddfe8412cff2421b18db4c20e1502573'
+        if: github.event.before != '2696bc4ba8200cba3ec260a6fc9a6ece0928c51c'
         with:
           name: p02-browser-qualified-inputs
           path: SDK/client/browser-extension/qualification-inputs
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
-        if: github.event.before == '34c91cbdddfe8412cff2421b18db4c20e1502573'
+        if: github.event.before == '2696bc4ba8200cba3ec260a6fc9a6ece0928c51c'
         with:
           name: p02-browser-qualified-inputs
           path: SDK/client/browser-extension/qualification-inputs
           run-id: 47491198426
           github-token: ${{ github.token }}
       - name: Guard exact browser harness recovery delta
-        if: github.event.before == '34c91cbdddfe8412cff2421b18db4c20e1502573'
+        if: github.event.before == '2696bc4ba8200cba3ec260a6fc9a6ece0928c51c'
         shell: bash
         run: |
           set -euo pipefail
           python3 - <<'PY'
           import hashlib,pathlib,subprocess
-          parent='34c91cbdddfe8412cff2421b18db4c20e1502573'
-          expected={'SDK/client/browser-extension/tests/package.test.ts','SDK/client/browser-extension/package-lock.json','.github/workflows/sdk-rust-browser-ci.yml'}
+          parent='2696bc4ba8200cba3ec260a6fc9a6ece0928c51c'
+          expected={'SDK/client/browser-extension/tests/package.test.ts','.github/workflows/sdk-rust-browser-ci.yml'}
           changed=set(subprocess.check_output(['git','diff','--name-only',parent,'HEAD'],text=True).splitlines())
           assert changed==expected,changed
           lock=pathlib.Path('SDK/client/browser-extension/package-lock.json').read_bytes()
