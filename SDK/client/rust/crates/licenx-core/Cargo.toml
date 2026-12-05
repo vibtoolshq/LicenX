@@ -1,0 +1,18 @@
+[package]
+name = "licenx-core"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license-file = "../../LICENSE"
+repository.workspace = true
+description = "Platform-neutral LicenX signed license protocol"
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+base64.workspace = true
+sha2.workspace = true
+zeroize.workspace = true
+thiserror.workspace = true
+url.workspace = true
+rsa = { version = "=0.9.10", features = ["sha2", "pem"] }
+ed25519-dalek = { version = "=2.2.0", features = ["pkcs8", "pem"] }

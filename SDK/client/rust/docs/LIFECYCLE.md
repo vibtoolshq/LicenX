@@ -1,0 +1,7 @@
+# License lifecycle
+
+LoggedOut -> signed Validate -> Online -> periodic signed Ping.
+Optional native WSS: ticket + signed snapshot -> Connected. Each valid newer scoped event pauses and triggers fresh signed HTTP. Disconnection or invalid WSS proof pauses until fresh signed HTTPS -> HttpFallback; retries use fresh tickets.
+Transient heartbeat 408/429/5xx/timeout may enter bounded OfflineGrace only from an authorized session; grace expires without extension. Unverified TLS/signature/nonce/format errors -> PausedUnverified immediately; verified terminal denial -> LoggedOut. UI hint may survive temporary pause, never grants authority.
+Replacement: verify candidate; same key keeps binding, different key requires old v2 release; on failure retain old UI paused, attempt candidate cleanup. A pending candidate must be reconciled before new login. Logout clears local auth, sends proof-bound v2, retries once with new signed proof if rejected. RemoteUnconfirmed must not be represented as released. A signed DEVICE_UNBOUND may establish already inactive binding, not proof that this client released a slot.
+Device identity: app-scoped SHA256 of normalized OS machine ID; explicit host ID supported. OS reinstall/cloning/migration may change or duplicate identities; do not silently migrate. Native clients must call logout on orderly exit. Server lease handles abandoned sessions; no exit guarantee. Stats are explicit, report itself never renews lease; capability acquisition is signed validation.

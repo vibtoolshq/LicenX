@@ -1,0 +1,41 @@
+{
+  "schema": 1,
+  "request": {
+    "license_key": "TEST-ONLY",
+    "hwid": "HWID-FIXTURE",
+    "app_name": "fixture",
+    "nonce": "abcdefghijklmnopqrstuv1234567890"
+  },
+  "server_time": 1700000000000,
+  "algorithms": [
+    "ed25519",
+    "rsa2048",
+    "rsa4096"
+  ],
+  "canonical_cases": [
+    {
+      "payload": {
+        "z": null,
+        "active": true,
+        "a": "বাংলা café 😀",
+        "count": 42
+      },
+      "canonical": "{\"a\":\"বাংলা café 😀\",\"active\":true,\"count\":42,\"z\":null}"
+    },
+    {
+      "payload": {
+        "quote": "\"\\\n\t",
+        "max": 9007199254740991
+      },
+      "canonical": "{\"max\":9007199254740991,\"quote\":\"\\\"\\\\\\n\\t\"}"
+    }
+  ],
+  "invalid_wire": [
+    "{\"nonce\":\"a\",\"nonce\":\"b\"}",
+    "{\"n\":9007199254740992}",
+    "{\"n\":1.5}",
+    "{\"nested\":{\"z\":1,\"a\":2}}",
+    "{\"0\":\"numeric key\"}",
+    "[\"not-object\"]"
+  ]
+}

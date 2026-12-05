@@ -1,0 +1,2 @@
+# Rust SDK documentation (candidate)
+Read [Quick start](QUICK_START.md), [English guide](GUIDE_EN.md), [বাংলা guide](GUIDE_BN.md), [configuration](CONFIGURATION.md), [API](API_REFERENCE.md), [security](SECURITY.md), [lifecycle](LIFECYCLE.md), [examples](INTEGRATION_EXAMPLES.md), [compatibility](COMPATIBILITY.md), [troubleshooting](TROUBLESHOOTING.md), [build and release](BUILD_AND_RELEASE.md). See [shared protocol](../../../protocol/CONTRACT.md).

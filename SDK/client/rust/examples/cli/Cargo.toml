@@ -1,0 +1,11 @@
+[package]
+name = "licenx-example-cli"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+[dependencies]
+licenx-native.workspace = true
+tokio = { version = "=1.49.0", features = ["rt-multi-thread","macros","io-util","io-std"] }
+zeroize.workspace = true
