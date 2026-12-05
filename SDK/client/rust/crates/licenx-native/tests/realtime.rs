@@ -6,6 +6,9 @@ async fn wait(c:&Client,state:State){tokio::time::timeout(Duration::from_secs(12
     let c=client("fixture-wss").await;c.login("FIXTURE-WSS").await.unwrap();
     wait(&c,State::Connected).await;assert!(c.is_authenticated().await);
     wait(&c,State::HttpFallback).await;assert!(c.is_authenticated().await);
+    // A fresh ticket is required after the first connection closes. The mock
+    // rejects reused tickets and advances the signed event cursor.
+    wait(&c,State::Connected).await;assert!(c.is_authenticated().await);
     assert_eq!(c.logout().await.unwrap(),licenx_native::LogoutOutcome::Released);
 }
 #[tokio::test]async fn tampered_wss_snapshot_never_connects(){

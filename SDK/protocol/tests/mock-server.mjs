@@ -41,6 +41,7 @@ const server=https.createServer({key:readFileSync(dir+'/server.key'),cert:readFi
    const d=lookup(b);
    if(b.license_key==='FIXTURE-UNSIGNED'){respond(res,403,{valid:false,code:'DEVICE_UNBOUND'});return;}
    if(b.license_key==='FIXTURE-DENY'||!d?.active){respond(res,403,denial(b,'DEVICE_UNBOUND'));return;}
+   if(b.license_key==='FIXTURE-TIMEOUT'&&!d.delayed){d.delayed=true;await new Promise(resolve=>setTimeout(resolve,4200));}
    respond(res,200,sign({valid:true,status:'active',nonce:b.nonce,server_time:Date.now(),device_logout_proof:issue(d)}));return;
   }
   if(path==='/api/v2/license/logout'){

@@ -71,3 +71,73 @@ fn http_error(e:reqwest::Error)->Error{
     else if e.is_timeout(){Error::Timeout}
     else{Error::TransportUnverified}
 }
+
+#[cfg(test)]
+mod qualification {
+    use super::*;
+    use licenx_core::{crypto::TrustedKey,protocol::{self,Request}};
+    use serde_json::json;
+
+    fn config()->Config {
+        Config{server_url:std::env::var("LICENX_MOCK_URL").unwrap(),
+            public_key_pem:std::fs::read_to_string(std::env::var("LICENX_MOCK_KEY").unwrap()).unwrap(),
+            app_name:"fixture".into(),app_version:"1.0.0".into(),ping_interval_seconds:60,
+            offline_grace_seconds:0,request_timeout_seconds:3,use_websocket:false}
+    }
+    fn ca()->Vec<u8>{std::fs::read(std::env::var("LICENX_MOCK_CA").unwrap()).unwrap()}
+    async fn validate(t:&Transport,c:&Config,key:&str,hwid:&str){
+        let r=Request::new(key,hwid,&c.app_name,crate::device::random_nonce().unwrap()).unwrap();
+        let reply=t.post(protocol::VALIDATE,r.validate_body(&c.app_version,false),None).await.unwrap();
+        assert_eq!(reply.status,200);
+        assert!(protocol::verify_login(&reply.body,&r,&TrustedKey::from_pem(&c.public_key_pem).unwrap()).is_ok());
+    }
+    async fn ticket(t:&Transport,c:&Config,key:&str,hwid:&str)->String{
+        let r=t.post(protocol::TICKET,json!({"license_key":key,"hwid":hwid,"app_name":c.app_name}),None).await.unwrap();
+        assert_eq!(r.status,200);
+        let v=licenx_core::canonical::parse_flat(&r.body).unwrap();
+        assert_eq!(v["expires_in_seconds"].as_u64(),Some(30));
+        v["ticket"].as_str().unwrap().to_owned()
+    }
+    async fn release(t:&Transport,c:&Config,key:&str,hwid:&str){
+        let r=Request::new(key,hwid,&c.app_name,crate::device::random_nonce().unwrap()).unwrap();
+        let reply=t.post(protocol::PING,r.ping_body(),None).await.unwrap();
+        let p=protocol::verify_heartbeat(reply.status,&reply.body,&r,&TrustedKey::from_pem(&c.public_key_pem).unwrap()).unwrap();
+        let response=t.post(protocol::LOGOUT,json!({}),p.release_proof()).await.unwrap();
+        assert_eq!(response.status,200);
+        assert_eq!(licenx_core::canonical::parse_flat(&response.body).unwrap()["success"].as_bool(),Some(true));
+    }
+    #[tokio::test]
+    async fn ticket_single_use_expiry_and_direct_wss_tls_negative(){
+        let c=config();let t=Transport::new(&c,Some(&ca())).unwrap();
+        let key="FIXTURE-TICKET";let hwid="fixture-ticket-security";
+        validate(&t,&c,key,hwid).await;
+        let first=ticket(&t,&c,key,hwid).await;
+        let untrusted=Transport::new(&c,None).unwrap();
+        assert!(untrusted.websocket(&first).await.is_err(),"untrusted CA must fail WSS");
+        let mut wrong=c.clone();wrong.server_url=wrong.server_url.replace("localhost","127.0.0.1");
+        let wrong=Transport::new(&wrong,Some(&ca())).unwrap();
+        assert!(wrong.websocket(&first).await.is_err(),"wrong hostname must fail WSS");
+        drop(t.websocket(&first).await.unwrap());
+        assert!(t.websocket(&first).await.is_err(),"consumed ticket replay must fail");
+        let expired=ticket(&t,&c,key,hwid).await;
+        tokio::time::sleep(Duration::from_secs(31)).await;
+        assert!(t.websocket(&expired).await.is_err(),"expired ticket must fail");
+        let fresh=ticket(&t,&c,key,hwid).await;
+        assert_ne!(fresh,expired);
+        drop(t.websocket(&fresh).await.unwrap());
+        release(&t,&c,key,hwid).await;
+    }
+    #[tokio::test]
+    async fn actual_https_timeout_then_fresh_signed_recovery(){
+        let c=config();let t=Transport::new(&c,Some(&ca())).unwrap();
+        let key="FIXTURE-TIMEOUT";let hwid="fixture-transport-timeout";
+        validate(&t,&c,key,hwid).await;
+        let r=Request::new(key,hwid,&c.app_name,crate::device::random_nonce().unwrap()).unwrap();
+        let delayed=t.post(protocol::PING,r.ping_body(),None).await;
+        assert_eq!(delayed.err(),Some(Error::Timeout));
+        let fresh=Request::new(key,hwid,&c.app_name,crate::device::random_nonce().unwrap()).unwrap();
+        let response=t.post(protocol::PING,fresh.ping_body(),None).await.unwrap();
+        assert!(protocol::verify_heartbeat(response.status,&response.body,&fresh,&TrustedKey::from_pem(&c.public_key_pem).unwrap()).is_ok());
+        release(&t,&c,key,hwid).await;
+    }
+}
