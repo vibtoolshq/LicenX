@@ -2,7 +2,7 @@
 
 **Source candidate:** `ADMIN-RT-01` five-phase upgrade on top of frozen source tag `baseline-2026-11-09-pre-admin-realtime`.
 **Purpose:** auditable test/approval checklist; **not** permission to deploy or toggle runtime flags.
-**Current release decision:** **NO-GO** until the live/staging criteria below have actual observed evidence and the owner grants separate approval. CI/source pass alone is NOT a production sign-off.
+**Current operational status (2026-12-05):** Existing production is LIVE / READY per owner confirmation, including live WebSocket, TLS and proxy PASS and independent backup/restore PASS. The original Admin-specific gate checklist below remains historical/reusable for a future rollout; exact Admin flag, browser security and measured capacity were not individually attested. This is not approval for a new deployment or flag change.
 
 ## Isolation and safety invariants
 - Existing licensed Python SDK and signed HTTPS `/api/v1/*` license flows, ticket-authenticated `/api/realtime` WSS, and App/License/Device business semantics must remain backwards compatible.
