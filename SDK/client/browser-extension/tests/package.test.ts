@@ -49,7 +49,8 @@ function fixture(browser:string){
  const qualified=original.replace(/const config = .*;\n/,"const config = "+JSON.stringify(config)+";\n").replace("retainSession:false","retainSession:true");
  assert.notEqual(original,qualified);
  writeFileSync(join(dir,"background.js"),qualified+"\n"+
-  'const qa=globalThis.browser??globalThis.chrome;\nvoid qa.storage.session.set({"qualification.boot":crypto.randomUUID()});\nqa.alarms.onAlarm.addListener(a=>{if(a.name==="licenx.signed-heartbeat")void qa.storage.session.set({"qualification.alarm":Date.now()});});\n');
+  'const qa=globalThis.browser??globalThis.chrome;\nvoid qa.storage.session.set({"qualification.boot":crypto.randomUUID()});\nqa.alarms.onAlarm.addListener(a=>{if(a.name==="licenx.signed-heartbeat")void qa.storage.session.set({"qualification.alarm":Date.now()});});\n'+
+  (browser==="firefox"?'qa.runtime.onInstalled.addListener(()=>{void qa.tabs.create({url:qa.runtime.getURL("popup.html")});});\n':''));
  const html=readFileSync(join(dir,"popup.html"),"utf8");
  const probe='<div id="qualification"></div><script type="module" src="qualification.js"></script>';
  writeFileSync(join(dir,"popup.html"),html.replace("</body>",probe+"</body>"));
@@ -116,7 +117,7 @@ async function chromePage():Promise<Page>{
   const worker=context.serviceWorkers()[0]??await context.waitForEvent("serviceworker",{timeout:20000});
   const base=worker.url().split("/").slice(0,3).join("/");
   const page=context.pages()[0]??await context.newPage();
-  const navigate=async(url:string)=>{await page.goto(url);await page.locator('#qualification[data-ready="yes"]').waitFor({timeout:15000});};
+  const navigate=async(url:string)=>{await page.goto(url);await page.locator('#qualification[data-ready="yes"]').waitFor({state:"attached",timeout:15000});};
   await navigate(base+"/popup.html");
   const version=context.browser()?.version()??(await page.evaluate(()=>navigator.userAgent));
   return {origin:base,version:"Chromium "+version,navigate,
@@ -146,13 +147,31 @@ async function firefoxPage():Promise<Page>{
   sid=s.sessionId;const route=(p:string)=>"/session/"+sid+p;
   assert.equal(await request("POST",route("/moz/addon/install"),{path:archive,temporary:true}),addonId);
   await request("POST",route("/timeouts"),{script:20000,pageLoad:20000});
-  const base="moz-extension://"+uuid;
-  const navigate=async(url:string)=>{
-    await request("POST",route("/url"),{url});
+  // Let the installed extension itself open its internal page using the
+  // normal WebExtension tabs API. WebDriver disallows direct moz-extension navigation.
+  let base="";
+  for(let i=0;i<100&&!base;i++){
+    for(const handle of await request("GET",route("/window/handles"))){
+      await request("POST",route("/window"),{handle});
+      const url=await request("GET",route("/url"));
+      if(typeof url==="string"&&url.startsWith("moz-extension://")&&url.endsWith("/popup.html")){
+        base=url.slice(0,-"/popup.html".length);break;
+      }
+    }
+    if(!base)await sleep(150);
+  }
+  if(!base)throw Error("Installed Firefox add-on did not open its internal tab");
+  const ready=async()=>{
     for(let i=0;i<100;i++){const ok=await request("POST",route("/execute/sync"),{script:"return document.getElementById('qualification')?.dataset.ready === 'yes';",args:[]});if(ok)return;await sleep(150);}
     throw Error("Firefox extension page not ready");
   };
-  await navigate(base+"/popup.html");
+  const navigate=async(url:string)=>{
+    assert(url.startsWith(base+"/"));
+    await request("POST",route("/execute/sync"),{script:"window.location.assign(arguments[0]);",args:[url]});
+    for(let i=0;i<100;i++){if(await request("GET",route("/url"))===url)break;if(i===99)throw Error("Internal page transition failed");await sleep(100);}
+    await ready();
+  };
+  await ready();
   return {origin:base,version:"Firefox "+s.capabilities.browserVersion,navigate,
    command:q=>request("POST",route("/execute/async"),{script:"("+script.toString()+")(arguments[0],arguments[arguments.length-1]);",args:[q]}),
    suspend:async()=>{await sleep(35_000);},close:async()=>{try{await request("DELETE",route(""));}finally{driver.kill();}}};

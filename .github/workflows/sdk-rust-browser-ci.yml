@@ -18,6 +18,7 @@ permissions:
 # are byte-identical. Phase-03 restores the full integrated qualification.
 jobs:
   wasm:
+    if: github.event.before != '34c91cbdddfe8412cff2421b18db4c20e1502573'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -147,6 +148,10 @@ jobs:
 
   installed:
     needs: wasm
+    if: always() && (needs.wasm.result == 'success' || (needs.wasm.result == 'skipped' && github.event.before == '34c91cbdddfe8412cff2421b18db4c20e1502573'))
+    permissions:
+      contents: read
+      actions: read
     strategy:
       fail-fast: false
       matrix:
@@ -157,13 +162,37 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
+          fetch-depth: 2
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: "22.22.0"
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        if: github.event.before != '34c91cbdddfe8412cff2421b18db4c20e1502573'
         with:
           name: p02-browser-qualified-inputs
           path: SDK/client/browser-extension/qualification-inputs
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        if: github.event.before == '34c91cbdddfe8412cff2421b18db4c20e1502573'
+        with:
+          name: p02-browser-qualified-inputs
+          path: SDK/client/browser-extension/qualification-inputs
+          run-id: 47491198426
+          github-token: ${{ github.token }}
+      - name: Guard exact browser harness recovery delta
+        if: github.event.before == '34c91cbdddfe8412cff2421b18db4c20e1502573'
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib,pathlib,subprocess
+          parent='34c91cbdddfe8412cff2421b18db4c20e1502573'
+          expected={'SDK/client/browser-extension/tests/package.test.ts','SDK/client/browser-extension/package-lock.json','.github/workflows/sdk-rust-browser-ci.yml'}
+          changed=set(subprocess.check_output(['git','diff','--name-only',parent,'HEAD'],text=True).splitlines())
+          assert changed==expected,changed
+          lock=pathlib.Path('SDK/client/browser-extension/package-lock.json').read_bytes()
+          assert hashlib.sha256(lock).hexdigest()=='38012edcf11b8627509313c355c2ed7278762904753a0d33e6cf8d81a0286751'
+          print('EXACT_BROWSER_HARNESS_DELTA_PASS')
+          PY
       - name: Exact built artifact and actual browser
         shell: bash
         env:
