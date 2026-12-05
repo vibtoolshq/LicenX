@@ -7,5 +7,5 @@ license.workspace = true
 publish = false
 [dependencies]
 licenx-native.workspace = true
-tokio = { version = "=1.49.0", features = ["rt-multi-thread","macros","io-util","io-std"] }
+tokio = { version = "=1.51.6", features = ["rt-multi-thread","macros","io-util","io-std"] }
 zeroize.workspace = true

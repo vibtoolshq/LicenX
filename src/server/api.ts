@@ -2785,6 +2785,25 @@ apiRouter.post("/v1/license/ping", async (req: Request, res: Response) => {
         return;
       }
     }
+    // Bind an explicitly named scoped heartbeat before any lease/capability mutation.
+    const requestApp = req.body.app_name;
+    if (requestApp !== undefined && (typeof requestApp !== "string" || !requestApp.trim())) {
+      res.status(400).json({ error: "Invalid app_name" });
+      return;
+    }
+    const requestedId = typeof requestApp === "string" ? requestApp.trim() : "";
+    const requestedSlug = requestedId.toLowerCase();
+    const enforceScope = requestedId !== "" && Boolean(license.app_id);
+    if (enforceScope) {
+      const matched = await db.execute({
+        sql: "SELECT id FROM apps WHERE app_slug = ? OR id = ? LIMIT 1",
+        args: [requestedSlug, requestedId],
+      });
+      if (!matched.rows.length || String(matched.rows[0].id) !== String(license.app_id)) {
+        await sendTerminalDenial(403, "DEVICE_UNBOUND");
+        return;
+      }
+    }
     // A stale but still-active binding may recover after a transient outage.
     // Explicitly logged-out, blocked or deleted bindings may never recover here.
     // Check if device is still bound and active on this license
@@ -2839,11 +2858,13 @@ apiRouter.post("/v1/license/ping", async (req: Request, res: Response) => {
                   SELECT 1 FROM licenses l
                   WHERE l.id = ? AND l.status = 'active'
                     AND (l.expires_at IS NULL OR l.expires_at > ?)
+                  AND COALESCE(l.app_id, '') = ?
                     AND (l.app_id IS NULL OR EXISTS (
                       SELECT 1 FROM apps a WHERE a.id = l.app_id AND a.status = 'active'
+                        AND (? = 0 OR a.app_slug = ? OR a.id = ?)
                     ))
                 ) RETURNING id`,
-        args: [now, now, license.id as string, hwid, license.id as string, now],
+        args: [now, now, license.id as string, hwid, license.id as string, now, String(license.app_id ?? ""), enforceScope ? 1 : 0, requestedSlug, requestedId],
       });
       // libSQL can report rowsAffected=0 for UPDATE ... RETURNING even
       // when a row was updated. The returned row identity is authoritative.

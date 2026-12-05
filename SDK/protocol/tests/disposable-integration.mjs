@@ -74,7 +74,10 @@ async function rawChecks(){
   const denied=await ping(key("RAW"),hw("RAW"),other);
   const after=stamp("RAW",hw("RAW"));
   if(denied.status===200)signed(denied.data);
-  assert(denied.status!==200&&after===before,"cross_app_ping_status="+denied.status+" lease_advanced="+(after>before));
+  assert(denied.status===403&&after===before,"cross_app_ping_status="+denied.status+" lease_advanced="+(after>before));
+  assert.equal(denied.data.code,"DEVICE_UNBOUND");
+  signed(denied.data,["valid","code","nonce","request_binding","server_time"]);
+  assert(!("device_logout_proof" in denied.data)&&!("stats_capability" in denied.data));
  });
  await check("proof-bound logout, replay and slot release",async()=>{
   const h=await ping(key("RAW"),hw("RAW"));assert.equal(h.status,200);const v=signed(h.data);

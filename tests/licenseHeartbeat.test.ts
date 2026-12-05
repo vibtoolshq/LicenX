@@ -373,3 +373,66 @@ test("F03 both providers reject stale reentry when the fresh device slot is occu
   assert.equal(oldDevice.rows[0]?.status, "active");
   assert.ok(Number(oldDevice.rows[0]?.last_ping_at) < Date.now() - 7_200_000);
 });
+
+test("P03 scoped heartbeat isolation preserves legacy/global compatibility and signed denial", async () => {
+  const pair = generateEd25519KeyPair();
+  await installSigningKey(pair);
+  const now = Date.now();
+  for (const [id, slug] of [["p03-scope-a-id", "p03-scope-a"], ["p03-scope-b-id", "p03-scope-b"]]) {
+    await db.execute({
+      sql: "INSERT INTO apps (id, app_slug, display_name, app_secret, status, created_at, updated_at) VALUES (?, ?, ?, 'synthetic', 'active', ?, ?)",
+      args: [id, slug, slug, now, now],
+    });
+  }
+  const crypto = await import("node:crypto");
+  const state = async () => (await db.execute({
+    sql: "SELECT * FROM devices WHERE id = ?", args: [deviceId],
+  })).rows[0];
+  const nonce = "P03_SCOPE_NONCE_0123456789abcdef";
+  for (const provider of ["node", "cloudflare"]) {
+    await db.execute("UPDATE licenses SET app_id = ? WHERE id = ?", ["p03-scope-a-id", licenseId]);
+    const send = async (appName: unknown, omitted = false) => {
+      const request = {
+        license_key: licenseKey, hwid, nonce, logout_proof_version: 2,
+        stats_capability_version: 1, ...(omitted ? {} : { app_name: appName }),
+      };
+      const init = { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(request) };
+      const response = provider === "node" ? await fetch(baseUrl + "/api/v1/license/ping", init)
+        : await handleCloudflareApi(new Request("https://licenx.test/api/v1/license/ping", init), undefined);
+      return { status: response.status, body: await response.json() as Record<string, any> };
+    };
+    for (const appName of ["p03-scope-b", "p03-scope-b-id", "p03-unknown"]) {
+      const before = await state();
+      const result = await send(appName);
+      assert.equal(result.status, 403, provider);
+      assert.equal(result.body.code, "DEVICE_UNBOUND");
+      assert.equal(result.body.valid, false);
+      assert.equal(result.body.nonce, nonce);
+      const binding = crypto.createHash("sha256").update(canonicalJson({ license_key: licenseKey, hwid, app_name: appName }), "utf8").digest("hex");
+      assert.equal(result.body.request_binding, binding);
+      assert.equal(verifySignature(canonicalJson({
+        valid: false, code: result.body.code, nonce, request_binding: binding, server_time: result.body.server_time,
+      }), result.body.signature, pair.publicKeyPem), true);
+      assert.equal("device_logout_proof" in result.body, false);
+      assert.equal("stats_capability" in result.body, false);
+      assert.deepEqual(await state(), before, provider + " denied request must not mutate binding");
+    }
+    for (const malformed of [null, 42, "", " ", {}, []]) {
+      const before = await state();
+      const result = await send(malformed);
+      assert.equal(result.status, 400, provider);
+      assert.deepEqual(await state(), before);
+    }
+    for (const [name, omitted] of [[" P03-SCOPE-A ", false], ["p03-scope-a-id", false], [undefined, true]] as const) {
+      const before = await state();
+      const result = await send(name, omitted);
+      assert.equal(result.status, 200, provider);
+      assert.equal(result.body.valid, true);
+      assert.ok(Number((await state()).last_ping_at) > Number(before.last_ping_at));
+      const { signature, ...proof } = result.body;
+      assert.equal(verifySignature(canonicalJson(proof), signature, pair.publicKeyPem), true);
+    }
+    await db.execute("UPDATE licenses SET app_id = NULL WHERE id = ?", [licenseId]);
+    assert.equal((await send("p03-scope-b")).status, 200, provider + " global license");
+  }
+});

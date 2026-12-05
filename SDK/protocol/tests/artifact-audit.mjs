@@ -23,7 +23,7 @@ await check("locked dependency inventory and CycloneDX SBOM",async()=>{
   if(!p.source)continue;
   assert(p.source==="registry+https://github.com/rust-lang/crates.io-index"&&/^[0-9a-f]{64}$/.test(p.checksum),"UNLOCKED_RUST_SOURCE");
   const m=byKey.get(p.name+"@"+p.version);assert(m,"MISSING_METADATA_"+p.name);
-  const license=m.license??(m.license_file?"LicenseRef-File":"UNKNOWN");
+  const license=(m.license??(m.license_file?"LicenseRef-File":"UNKNOWN")).replaceAll("MIT/Apache-2.0","MIT OR Apache-2.0");
   components.push({type:"library",name:p.name,version:p.version,purl:"pkg:cargo/"+p.name+"@"+p.version,hashes:[{alg:"SHA-256",content:p.checksum}],licenses:[{expression:license}],properties:[{name:"licenx:ecosystem",value:"crates.io"}]});
  }
  const npm=read(join(browser,"package-lock.json"));
@@ -47,11 +47,28 @@ await check("locked dependency inventory and CycloneDX SBOM",async()=>{
 });
 await check("dependency licenses and WASM redistribution notices",async()=>{
  const review=read(join(out,"wasm-license-review.json"));
- const licenseIds=new Set(["MIT","Apache-2.0","BSD-2-Clause","BSD-3-Clause","ISC","Zlib","Unicode-3.0","Unicode-DFS-2016","0BSD","CC0-1.0","BSL-1.0","Unlicense"]);
- const needsReview=components.filter(c=>{
-  const exp=c.licenses[0].expression;
-  return exp.replace(/[()]/g," ").split(/\s+/).filter(x=>x&&!["AND","OR","WITH"].includes(x)).some(x=>!licenseIds.has(x));
- }).map(c=>({name:c.name,version:c.version,license:c.licenses[0].expression}));
+ const licenseIds=new Set(["MIT","Apache-2.0","BSD-1-Clause","BSD-2-Clause","BSD-3-Clause","ISC","Zlib","Unicode-3.0","Unicode-DFS-2016","0BSD","CC0-1.0","BSL-1.0","Unlicense","CDLA-Permissive-2.0"]);
+ // Parse SPDX expression precedence instead of rejecting all alternatives.
+ // OR selects a permitted alternative, AND requires every constituent.
+ // LLVM-exception only with Apache-2.0; use MIT alternative where offered.
+ function select(exp){
+  const tokens=exp.match(/[A-Za-z0-9.+-]+|[()]/g)??[];
+  if(tokens.join("")!==exp.replace(/\s/g,""))return null;
+  let pos=0;
+  function atom(){if(tokens[pos]==="("){pos++;const v=or();if(tokens[pos++]!==")")throw Error("SPDX_PAREN");return v;}
+   const id=tokens[pos++];if(!id||["AND","OR","WITH",")"].includes(id))throw Error("SPDX_ATOM");
+   if(tokens[pos]==="WITH"){pos++;const exception=tokens[pos++];return id==="Apache-2.0"&&exception==="LLVM-exception"?id+" WITH "+exception:null;}
+   return licenseIds.has(id)?id:null;}
+  function and(){let v=atom();while(tokens[pos]==="AND"){pos++;const r=atom();v=v&&r?v+" AND "+r:null;}return v;}
+  function or(){let v=and();while(tokens[pos]==="OR"){pos++;const r=and();v=v??r;}return v;}
+  try{const v=or();return pos===tokens.length?v:null;}catch{return null;}
+ }
+ const decisions=components.map(c=>({name:c.name,version:c.version,license:c.licenses[0].expression,selected:select(c.licenses[0].expression)}));
+ const needsReview=decisions.filter(c=>!c.selected);
+ // WASM notices preserve original license and copyright texts, including alternatives.
+ const notice=readFileSync(join(out,"THIRD_PARTY_NOTICES.txt"),"utf8");
+ for(const p of review.components){assert(notice.includes("===== "+p.name+" "+p.version+" | "),"MISSING_NOTICE_"+p.name);}
+ save("license-decisions.json",{decisions,policy:"SPDX OR selects permitted alternative; AND requires both; CDLA data redistribution requires text. Rust source archives do not bundle dependency code; WASM carries all upstream notice texts.",references:["https://doc.rust-lang.org/cargo/reference/manifest.html#the-license-and-license-file-fields","https://spdx.org/licenses/CDLA-Permissive-2.0.html"]});
  save("license-review.json",{components:components.map(c=>({name:c.name,version:c.version,license:c.licenses[0].expression})),wasm:review,needsReview});
  console.log("LICENSE_REVIEW_REQUIRED="+JSON.stringify(needsReview)+" MISSING_WASM_NOTICES="+JSON.stringify(review.missingNotices));
  assert(components.length>0,"NO_LICENSE_INVENTORY");
@@ -71,8 +88,27 @@ await check("current OSV advisory lookup (all frozen Rust and npm dependencies)"
  }
  save("security-advisories.json",{source:"https://api.osv.dev/v1/querybatch",checkedAt:new Date().toISOString(),queried:queries.length,advisories:hits});
  console.log("OSV_ADVISORY_COUNT="+hits.length+" "+JSON.stringify(hits));
- assert.equal(hits.length,0,"ADVISORY_REVIEW_REQUIRED");
- return {queried:queries.length,advisories:hits.length};
+ // Retain every advisory in the raw report. No ignore list; only exact
+ // version/ID/source/toolchain-qualified applicability dispositions.
+ const stable=/^rustc 1\.93\.0 \(/.test(run("rustc",["+1.93.0","--version"]))&&!process.env.RUSTC_BOOTSTRAP&&!process.env.RUSTFLAGS&&!process.env.CARGO_ENCODED_RUSTFLAGS;
+ const cryptoSource=readFileSync(join(rust,"crates/licenx-core/src/crypto.rs"),"utf8");
+ const verifierOnly=cryptoSource.includes("RsaPublicKey::from_public_key_pem")&&cryptoSource.includes("k.verify(bytes, &s)")&&
+   !/\b(?:RsaPrivateKey|SigningKey|Decryptor|sign_with_rng|decrypt)\b/.test(cryptoSource);
+ const sourceUnchanged=spawnSync("git",["diff","--quiet","fe7f91a34e7b2bb6ecca9b9cd3756fe07fc00511","HEAD","--","SDK/client/rust/crates/licenx-core/src","SDK/client/rust/crates/licenx-wasm/src","SDK/client/rust/crates/licenx-core/Cargo.toml"]).status===0;
+ const decisions=hits.map(h=>{
+  if(h.package.ecosystem==="crates.io"&&h.package.name==="curve25519-dalek"&&h.version==="4.1.3"&&h.id==="RUSTSEC-2026-0620"&&stable&&sourceUnchanged)
+   return {...h,status:"NOT_AFFECTED_QUALIFIED_STABLE_BUILD",reason:"Affected 4.1.3 AVX512 backend requires nightly; pinned stable 1.93.0, no compiler override. Consumer nightly builds not qualified.",source:"https://rustsec.org/advisories/RUSTSEC-2026-0620.html"};
+  if(h.package.ecosystem==="crates.io"&&h.package.name==="rsa"&&h.version==="0.9.10"&&["GHSA-c38w-74pg-36hr","RUSTSEC-2023-0071","GHSA-4grx-2x9w-596c"].includes(h.id)&&verifierOnly&&sourceUnchanged)
+   return {...h,status:"NOT_AFFECTED_SDK_PUBLIC_VERIFICATION",reason:"Marvin timing leaks private key material; unchanged SDK verifies signatures with configured public key only. No private key operations or independent downstream uses qualified.",source:"https://rustsec.org/advisories/RUSTSEC-2023-0071.html"};
+  return {...h,status:"UNRESOLVED"};
+ });
+ save("advisory-disposition.json",{stable,verifierOnly,sourceUnchanged,decisions});
+ const unresolved=decisions.filter(x=>x.status==="UNRESOLVED");
+ console.log("ADVISORY_DISPOSITIONS="+JSON.stringify(decisions));
+ assert.equal(unresolved.length,0,"ADVISORY_REVIEW_REQUIRED");
+ assert(!components.some(c=>c.name==="rustls-pemfile"),"UNMAINTAINED_PEM_DEPENDENCY_PRESENT");
+ assert(components.some(c=>c.name==="tokio"&&c.version==="1.51.6"),"PATCHED_TOKIO_MISSING");
+ return {queried:queries.length,advisories:hits.length,unresolved:unresolved.length};
 });
 await check("public registry name/version preflight (no authentication or publication)",async()=>{
  const results=[];
@@ -111,7 +147,7 @@ await check("English/Bangla documentation and frozen portal configuration",async
  for(const p of changed){const s=readFileSync(p,"utf8");for(const m of s.matchAll(/\[[^\]]+\]\(([^)\s]+)\)/g)){const dest=m[1].split("#")[0];if(!dest||/^(?:https?:|mailto:)/.test(dest))continue;assert(existsSync(resolve(dirname(p),decodeURIComponent(dest))),"BROKEN_RELATIVE_LINK "+p+" "+dest);links++;}}
  console.log("DOC_RELATIVE_LINKS="+links);return {guides:4,relativeLinks:links,portalConfig:"EXACT"};
 });
-const provenance={predicateType:"https://slsa.dev/provenance/v1",note:"Unsigned build record; independent attestation and publication authorization are separate.",source:{repository:"https://github.com/vibtoolshq/LicenX",commit:process.env.GITHUB_SHA,tree:run("git",["rev-parse","HEAD^{tree}"])},runner:{workflow:process.env.GITHUB_WORKFLOW,run:process.env.GITHUB_RUN_ID,attempt:process.env.GITHUB_RUN_ATTEMPT,os:process.env.RUNNER_OS,arch:process.env.RUNNER_ARCH},toolchains:{rust:run("rustc",["+1.93.0","--version"]),node:process.version,npm:run("npm",["--version"]),wasmBindgen:"0.2.130 (reused exact P02 output)"},materials:{cargoLock:digest(join(rust,"Cargo.lock")),npmLock:digest(join(browser,"package-lock.json")),wasm:{run:47491198426,artifact:15920168671,sha256:"eb8cfeb630edf68bceadde14ed0a96036a001c078e50b5dedc35acae4af6458d"}},subjects:archiveEvidence};
+const provenance={predicateType:"https://slsa.dev/provenance/v1",note:"Unsigned build record; independent attestation and publication authorization are separate.",source:{repository:"https://github.com/vibtoolshq/LicenX",commit:process.env.GITHUB_SHA,tree:run("git",["rev-parse","HEAD^{tree}"])},runner:{workflow:process.env.GITHUB_WORKFLOW,run:process.env.GITHUB_RUN_ID,attempt:process.env.GITHUB_RUN_ATTEMPT,os:process.env.RUNNER_OS,arch:process.env.RUNNER_ARCH},toolchains:{rust:run("rustc",["+1.93.0","--version"]),node:process.version,npm:run("npm",["--version"]),wasmBindgen:"0.2.130 (reused exact P02 output)"},materials:{cargoLock:digest(join(rust,"Cargo.lock")),npmLock:digest(join(browser,"package-lock.json")),wasm:{run:47491198426,artifact:15920168671,sha256:"eb8cfeb630edf68bceadde14ed0a96036a001c078e50b5dedc35acae4af6458d"}},subjects:archiveEvidence.map(a=>({...a,origin:a.name==="licenx-native-1.0.0.crate"?{run:process.env.GITHUB_RUN_ID,commit:process.env.GITHUB_SHA}:{run:47494490705,artifact:15920884959,commit:"714f55019954f5c4a1361dc15acfef43dd286528"}}))};
 save("provenance.json",provenance);
 save("g12-audit.json",{checks});
 const files=readdirSync(out).filter(n=>/\.(?:crate|zip|tgz|json|txt)$/.test(n)&&n!=="SHA256SUMS").sort();

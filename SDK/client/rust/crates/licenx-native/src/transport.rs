@@ -1,6 +1,7 @@
 use licenx_core::{canonical::MAX_FRAME, Config, Error, Result};
 use serde_json::Value;
-use std::{io::Cursor,sync::Arc,time::Duration};
+use std::{sync::Arc,time::Duration};
+use rustls::pki_types::{CertificateDer, pem::PemObject};
 use tokio_tungstenite::{Connector,WebSocketStream,MaybeTlsStream};
 use tokio_tungstenite::tungstenite::{client::IntoClientRequest,http::HeaderValue,protocol::WebSocketConfig};
 use url::Url;
@@ -23,7 +24,7 @@ impl Transport {
         if let Some(pem)=additional_ca_pem {
             let ca=reqwest::Certificate::from_pem(pem).map_err(|_|Error::ConfigInvalid)?;
             builder=builder.add_root_certificate(ca);
-            let certificates=rustls_pemfile::certs(&mut Cursor::new(pem)).collect::<std::result::Result<Vec<_>,_>>().map_err(|_|Error::ConfigInvalid)?;
+            let certificates=CertificateDer::pem_slice_iter(pem).collect::<std::result::Result<Vec<_>,_>>().map_err(|_|Error::ConfigInvalid)?;
             if certificates.is_empty(){return Err(Error::ConfigInvalid);}
             for cert in certificates { roots.add(cert).map_err(|_|Error::ConfigInvalid)?; }
         }

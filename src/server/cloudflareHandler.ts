@@ -2634,6 +2634,23 @@ export async function handleCloudflareApi(
           return deny(403, !appState.rows.length ? "APP_NOT_FOUND" : "APP_INACTIVE");
         }
       }
+      // Bind an explicitly named scoped heartbeat before any lease/capability mutation.
+      const requestApp = body.app_name;
+      if (requestApp !== undefined && (typeof requestApp !== "string" || !requestApp.trim())) {
+        return errorResponse("Invalid app_name", 400);
+      }
+      const requestedId = typeof requestApp === "string" ? requestApp.trim() : "";
+      const requestedSlug = requestedId.toLowerCase();
+      const enforceScope = requestedId !== "" && Boolean(lic.app_id);
+      if (enforceScope) {
+        const matched = await db.execute({
+          sql: "SELECT id FROM apps WHERE app_slug = ? OR id = ? LIMIT 1",
+          args: [requestedSlug, requestedId],
+        });
+        if (!matched.rows.length || String(matched.rows[0].id) !== String(lic.app_id)) {
+          return deny(403, "DEVICE_UNBOUND");
+        }
+      }
       const deviceLeaseSeconds = await getDeviceLeaseSeconds(db, lic.app_id);
       const staleBefore = now - deviceLeaseSeconds * 1000;
       const devCheck = await db.execute({
@@ -2676,11 +2693,13 @@ export async function handleCloudflareApi(
                   AND EXISTS (
                     SELECT 1 FROM licenses l WHERE l.id = ? AND l.status = 'active'
                       AND (l.expires_at IS NULL OR l.expires_at > ?)
+                    AND COALESCE(l.app_id, '') = ?
                       AND (l.app_id IS NULL OR EXISTS (
                         SELECT 1 FROM apps a WHERE a.id = l.app_id AND a.status = 'active'
+                          AND (? = 0 OR a.app_slug = ? OR a.id = ?)
                       ))
                   ) RETURNING id, last_ping_at`,
-          args: [now, now, lic.id as string, cleanHwid, lic.id as string, now],
+          args: [now, now, lic.id as string, cleanHwid, lic.id as string, now, String(lic.app_id ?? ""), enforceScope ? 1 : 0, requestedSlug, requestedId],
         });
         if (renewed.rows.length !== 1 || String(renewed.rows[0].id) !== String(devCheck.rows[0].id)) {
           await renewalTx.rollback();

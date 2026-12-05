@@ -9,6 +9,11 @@ on:
       - "SDK/client/rust/scripts/package.mjs"
       - "SDK/client/rust/**/Cargo.toml"
       - "SDK/client/rust/Cargo.lock"
+      - "src/server/api.ts"
+      - "src/server/cloudflareHandler.ts"
+      - "tests/licenseHeartbeat.test.ts"
+      - "SDK/client/rust/crates/licenx-native/src/transport.rs"
+      - "SDK/client/rust/examples/cli/Cargo.toml"
       - "SDK/client/browser-extension/package.json"
       - "SDK/client/browser-extension/package-lock.json"
       - "SDK/client/browser-extension/scripts/package.mjs"
@@ -45,13 +50,13 @@ jobs:
           test "$(git rev-parse "$base^{tree}")" = 29a77d34f7c666489fe4fa62b41a319d5376d55f
           test "$(git ls-remote origin refs/heads/main | cut -f1)" = a9052e1e8113dd3cbf52bef4640eb406e709280e
           git diff --check "$base" HEAD
-          git diff --exit-code a9052e1e8113dd3cbf52bef4640eb406e709280e HEAD -- SDK/client/python server.ts src/server src/components src/App.tsx src/services engine/socketcore tests scripts package.json package-lock.json Dockerfile compose.yaml deploy
-          git diff --exit-code 34c91cbdddfe8412cff2421b18db4c20e1502573 HEAD -- SDK/client/browser-extension/src SDK/client/browser-extension/examples SDK/client/browser-extension/scripts/build.mjs SDK/client/rust/crates/licenx-wasm SDK/client/rust/crates/licenx-core/src SDK/client/rust/Cargo.toml SDK/client/rust/Cargo.lock
+          git diff --exit-code a9052e1e8113dd3cbf52bef4640eb406e709280e HEAD -- SDK/client/python server.ts src/server src/components src/App.tsx src/services engine/socketcore tests scripts package.json package-lock.json Dockerfile compose.yaml deploy ':(exclude)src/server/api.ts' ':(exclude)src/server/cloudflareHandler.ts' ':(exclude)tests/licenseHeartbeat.test.ts'
+          git diff --exit-code 34c91cbdddfe8412cff2421b18db4c20e1502573 HEAD -- SDK/client/browser-extension/src SDK/client/browser-extension/examples SDK/client/browser-extension/scripts/build.mjs SDK/client/rust/crates/licenx-wasm SDK/client/rust/crates/licenx-core/src SDK/client/rust/crates/licenx-core/Cargo.toml SDK/client/rust/Cargo.toml
           python - <<'PY'
           import subprocess
-          allowed=set(["SDK/protocol/tests/disposable-integration.mjs","SDK/protocol/tests/browser-acceptance.mjs","SDK/protocol/tests/artifact-audit.mjs","SDK/client/rust/scripts/package.mjs",".github/workflows/release-rust-browser-sdk.yml","README.md","MEMORY.md","SDK/README.md","docs/MANIFEST.md","docs/dev/index.md","docs/dev/codebase-structure.md","docs/dev/building-packaging.md","docs/dev/testing.md","docs/users/features/index.md","docs/users/features/rust-sdk.md","docs/users/features/browser-sdk.md","docs/reference/audit-coverage.md","docs/reference/known-limitations.md",".vibtools/docs.config.json",".github/workflows/sdk-rust-browser-ci.yml","SDK/protocol/CONTRACT.md","SDK/protocol/SECURITY.md","SDK/client/rust/Cargo.toml","SDK/client/rust/Cargo.lock","SDK/client/rust/crates/licenx-core/Cargo.toml","SDK/client/rust/crates/licenx-native/Cargo.toml","SDK/client/rust/README.md","SDK/client/rust/CHANGELOG.md","SDK/client/rust/docs/COMPATIBILITY.md","SDK/client/rust/docs/BUILD_AND_RELEASE.md","SDK/client/rust/docs/README.md","SDK/client/browser-extension/README.md","SDK/client/browser-extension/CHANGELOG.md","SDK/client/browser-extension/package.json","SDK/client/browser-extension/package-lock.json","SDK/client/browser-extension/docs/COMPATIBILITY.md","SDK/client/browser-extension/docs/BUILD_AND_RELEASE.md","SDK/client/browser-extension/docs/README.md","SDK/client/browser-extension/scripts/package.mjs"])
+          allowed=set(["SDK/protocol/tests/disposable-integration.mjs","SDK/protocol/tests/browser-acceptance.mjs","SDK/protocol/tests/artifact-audit.mjs","SDK/client/rust/scripts/package.mjs",".github/workflows/release-rust-browser-sdk.yml","README.md","MEMORY.md","SDK/README.md","docs/MANIFEST.md","docs/dev/index.md","docs/dev/codebase-structure.md","docs/dev/building-packaging.md","docs/dev/testing.md","docs/users/features/index.md","docs/users/features/rust-sdk.md","docs/users/features/browser-sdk.md","docs/reference/audit-coverage.md","docs/reference/known-limitations.md",".vibtools/docs.config.json",".github/workflows/sdk-rust-browser-ci.yml","SDK/protocol/CONTRACT.md","SDK/protocol/SECURITY.md","SDK/client/rust/Cargo.toml","SDK/client/rust/Cargo.lock","SDK/client/rust/crates/licenx-core/Cargo.toml","SDK/client/rust/crates/licenx-native/Cargo.toml","SDK/client/rust/README.md","SDK/client/rust/CHANGELOG.md","SDK/client/rust/docs/COMPATIBILITY.md","SDK/client/rust/docs/BUILD_AND_RELEASE.md","SDK/client/rust/docs/README.md","SDK/client/browser-extension/README.md","SDK/client/browser-extension/CHANGELOG.md","SDK/client/browser-extension/package.json","SDK/client/browser-extension/package-lock.json","SDK/client/browser-extension/docs/COMPATIBILITY.md","SDK/client/browser-extension/docs/BUILD_AND_RELEASE.md","SDK/client/browser-extension/docs/README.md","SDK/client/browser-extension/scripts/package.mjs","src/server/api.ts","src/server/cloudflareHandler.ts","tests/licenseHeartbeat.test.ts","SDK/client/rust/crates/licenx-native/src/transport.rs","SDK/client/rust/examples/cli/Cargo.toml"])
           changed=set(subprocess.check_output(["git","diff","--name-only","fe7f91a34e7b2bb6ecca9b9cd3756fe07fc00511","HEAD"],text=True).splitlines())
-          assert changed and changed<=allowed,changed-allowed
+          assert len(allowed)==44 and changed and changed<=allowed,changed-allowed
           print("P03_EXACT_SCOPE_PASS",len(changed))
           PY
           for f in SDK/protocol/tests/{disposable-integration,browser-acceptance,artifact-audit}.mjs SDK/client/rust/scripts/package.mjs SDK/client/browser-extension/scripts/package.mjs; do node --check "$f"; done
@@ -62,30 +67,66 @@ jobs:
           run-id: 47491198426
           github-token: ${{ github.token }}
           path: ${{ runner.temp }}/p02-inputs
-      - name: Exact accepted WASM and final package preparation
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: p03-sdk-candidate
+          run-id: 47494490705
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/p03-prior
+      - name: Reuse exact unaffected artifacts and verify amended dependency lock
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p "$P03_OUT"
+          (cd "$RUNNER_TEMP/p03-prior" && sha256sum -c SHA256SUMS)
           (cd "$RUNNER_TEMP/p02-inputs/pkg" && sha256sum --check SHA256SUMS)
           echo 'eb8cfeb630edf68bceadde14ed0a96036a001c078e50b5dedc35acae4af6458d  '"$RUNNER_TEMP/p02-inputs/dist/wasm/licenx_wasm_bg.wasm" | sha256sum -c
           python - <<'PY'
-          import json,os,pathlib
+          import json,os,pathlib,subprocess,tomllib
           old=json.loads((pathlib.Path(os.environ["RUNNER_TEMP"])/"p02-inputs/package-lock.json").read_text())
           new=json.loads(pathlib.Path("SDK/client/browser-extension/package-lock.json").read_text())
           old["packages"][""]["license"]="MIT"
           assert old==new,"npm dependency graph drift"
-          print("P02_RUNTIME_AND_LOCK_INPUTS_PRESERVED")
+          path="SDK/client/rust/Cargo.lock"
+          before=tomllib.loads(subprocess.check_output(["git","show","da7bb80977b087232c2450510dcef713b3a45ac7:"+path],text=True))["package"]
+          after=tomllib.loads(pathlib.Path(path).read_text())["package"]
+          native={"tokio","tokio-macros","rustls-pemfile","licenx-native"}
+          assert [p for p in before if p["name"] not in native]==[p for p in after if p["name"] not in native],"unrelated lock drift"
+          assert not any(p["name"]=="rustls-pemfile" for p in after)
+          assert any(p["name"]=="tokio" and p["version"]=="1.51.6" for p in after)
+          print("NATIVE_ONLY_LOCK_DELTA_PASS")
           PY
+          git diff --exit-code da7bb80977b087232c2450510dcef713b3a45ac7 HEAD -- SDK/client/browser-extension SDK/client/rust/crates/licenx-core SDK/client/rust/crates/licenx-wasm
           rustup toolchain install 1.93.0 --profile minimal --target wasm32-unknown-unknown
+          test "$(rustc +1.93.0 --version | cut -d' ' -f2)" = 1.93.0
+          cargo +1.93.0 metadata --locked --format-version 1 --manifest-path SDK/client/rust/Cargo.toml > /dev/null
+          cargo +1.93.0 tree --locked --manifest-path SDK/client/rust/Cargo.toml -p licenx-wasm --target wasm32-unknown-unknown --edges normal,build > "$RUNNER_TEMP/wasm-tree.txt"
+          ! grep -E '(^|[[:space:]])(tokio|tokio-macros|rustls-pemfile|licenx-native) v' "$RUNNER_TEMP/wasm-tree.txt"
           node SDK/client/rust/scripts/package.mjs
+          cmp "$P03_OUT/THIRD_PARTY_NOTICES.txt" "$RUNNER_TEMP/p03-prior/THIRD_PARTY_NOTICES.txt"
+          python - <<'PY'
+          import os,pathlib,tarfile,hashlib,shutil
+          prior=pathlib.Path(os.environ["RUNNER_TEMP"])/"p03-prior"
+          out=pathlib.Path(os.environ["P03_OUT"])
+          def contents(p):
+              with tarfile.open(p,"r:gz") as t:
+                  return {m.name:hashlib.sha256(t.extractfile(m).read()).hexdigest() for m in t.getmembers() if m.isfile() and not m.name.endswith("/.cargo_vcs_info.json")}
+          core="licenx-core-1.0.0.crate"
+          assert contents(prior/core)==contents(out/core),"core archive contents drift"
+          hashes={
+              core:"37696916386ed875ac37dac08abbf3d29a6f8abe6ffc170263e20bc04722b487",
+              "licenx-chrome.zip":"a3677da2b3b39fbf982333e03ff95e31e3e6938bec099b772720ab575dc1494c",
+              "licenx-firefox.zip":"61698ede297d7f6ec443189dcdb2606138b5813ec4af07eeb4b5cf1edb439e50",
+              "vibtoolshq-licenx-browser-1.0.0.tgz":"77e1d3648e925b938c7b0e87b2be4a03c317cc489bf1bcb3bf63c06f45e1b93b"
+          }
+          for name,digest in hashes.items():
+              assert hashlib.sha256((prior/name).read_bytes()).hexdigest()==digest
+              shutil.copyfile(prior/name,out/name)
+          shutil.copyfile(prior/"wasm-build-info.json",out/"wasm-build-info.json")
+          print("EXACT_REUSED_ARCHIVES_PASS",len(hashes))
+          PY
           cd SDK/client/browser-extension
           npm ci --ignore-scripts --no-audit --no-fund
-          cp -a "$RUNNER_TEMP/p02-inputs/dist" .
-          npm run package
-          (cd pkg && sha256sum -c SHA256SUMS)
-          cp pkg/*.zip pkg/*.tgz "$P03_OUT/"
-          cp dist/build-info.json "$P03_OUT/wasm-build-info.json"
       - name: G12 independent artifact, SBOM, license and security audit
         id: audit
         continue-on-error: true
@@ -144,7 +185,7 @@ jobs:
           edition = "2021"
           [dependencies]
           licenx-native = {path="../crates/licenx-native-1.0.0"}
-          tokio = {version="=1.49.0", features=["rt-multi-thread","macros"]}
+          tokio = {version="=1.51.6", features=["rt-multi-thread","macros"]}
           serde_json = "1.0"
           [patch.crates-io]
           licenx-core = {path="../crates/licenx-core-1.0.0"}
@@ -181,6 +222,64 @@ jobs:
           firefox --version
           geckodriver --version
           command -v certutil
+      - name: Focused Node and Cloudflare heartbeat regression
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm ci --ignore-scripts --no-audit --no-fund
+          node --import tsx --test --test-concurrency=1 tests/licenseHeartbeat.test.ts
+      - name: Affected native transport TLS and signed fallback regression
+        shell: bash
+        run: |
+          set -euo pipefail
+          root=$(pwd)
+          fixture=$(mktemp -d)
+          native_fixture=$(node -p 'require("node:path").resolve(process.argv[1]).replaceAll("\\","/")' "$fixture")
+          pid=""
+          cleanup() { if [ -n "$pid" ]; then kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true; fi; rm -rf "$fixture"; }
+          trap cleanup EXIT
+          cat > "$fixture/ca.cnf" <<'EOF'
+          [req]
+          distinguished_name = dn
+          prompt = no
+          x509_extensions = ca
+          [dn]
+          CN = LicenX Disposable CA
+          [ca]
+          basicConstraints = critical,CA:TRUE
+          keyUsage = critical,keyCertSign,cRLSign
+          subjectKeyIdentifier = hash
+          EOF
+          cat > "$fixture/server.cnf" <<'EOF'
+          [req]
+          distinguished_name = dn
+          prompt = no
+          [dn]
+          CN = localhost
+          [leaf]
+          basicConstraints = critical,CA:FALSE
+          keyUsage = critical,digitalSignature,keyEncipherment
+          extendedKeyUsage = serverAuth
+          subjectAltName = DNS:localhost
+          subjectKeyIdentifier = hash
+          authorityKeyIdentifier = keyid,issuer
+          EOF
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -config "$fixture/ca.cnf" -keyout "$fixture/ca.key" -out "$fixture/ca.crt" 2>/dev/null
+          openssl req -new -newkey rsa:2048 -nodes -config "$fixture/server.cnf" -keyout "$fixture/server.key" -out "$fixture/server.csr" 2>/dev/null
+          openssl x509 -req -in "$fixture/server.csr" -CA "$fixture/ca.crt" -CAkey "$fixture/ca.key" -CAcreateserial -days 1 -extfile "$fixture/server.cnf" -extensions leaf -out "$fixture/server.crt" 2>/dev/null
+          npm install --prefix "$fixture" --no-save --ignore-scripts --no-audit --no-fund ws@8.22.0
+          export LICENX_MOCK_WS_MODULE="$native_fixture/node_modules/ws"
+          node --experimental-strip-types SDK/protocol/tests/mock-server.mjs "$native_fixture" > "$fixture/mock.log" 2>&1 &
+          pid=$!
+          for i in $(seq 1 100); do if [ -s "$fixture/url.txt" ]; then break; fi; sleep 0.1; done
+          test -s "$fixture/url.txt" || { cat "$fixture/mock.log"; exit 1; }
+          export LICENX_MOCK_URL=$(cat "$fixture/url.txt")
+          export LICENX_MOCK_KEY="$native_fixture/signing-public.pem"
+          export LICENX_MOCK_CA="$native_fixture/ca.crt"
+          cd SDK/client/rust
+          cargo +1.93.0 test -p licenx-native --locked --lib transport::qualification:: -- --test-threads=1
+          cargo +1.93.0 test -p licenx-native --locked --test realtime native_signed_wss_and_fresh_https_fallback -- --test-threads=1
+          git diff --exit-code -- Cargo.lock
       - name: Prepare isolated existing backend and dynamic loopback proxy
         id: disposable
         shell: bash
@@ -317,7 +416,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
         with:
-          python-version: "3.12.16"
+          python-version: "3.12"
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
           name: p03-sdk-candidate
@@ -347,7 +446,7 @@ jobs:
           edition = "2021"
           [dependencies]
           licenx-native = {path="../crates/licenx-native-1.0.0"}
-          tokio = {version="=1.49.0", features=["rt-multi-thread","macros"]}
+          tokio = {version="=1.51.6", features=["rt-multi-thread","macros"]}
           serde_json = "1.0"
           [patch.crates-io]
           licenx-core = {path="../crates/licenx-core-1.0.0"}
