@@ -18,14 +18,174 @@ on:
       - "SDK/client/browser-extension/package-lock.json"
       - "SDK/client/browser-extension/scripts/package.mjs"
       - ".github/workflows/sdk-rust-browser-ci.yml"
-      - ".github/workflows/release-rust-browser-sdk.yml"
 permissions:
   contents: read
   actions: read
 env:
   P03_CI: "1"
 jobs:
+  classify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    outputs:
+      mode: ${{ steps.route.outputs.mode }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Select exact owner-approved one-time release activation or ordinary qualification
+        id: route
+        env:
+          BEFORE: ${{ github.event.before }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          frozen=1ec8dd1e308f037883c4bbb9cfcce6da1aee7ddd
+          if [ "$BEFORE" = "$frozen" ] && git diff --quiet "$frozen" HEAD -- . ':(exclude).github/workflows/release-rust-browser-sdk.yml' ':(exclude).github/workflows/sdk-rust-browser-ci.yml'; then
+            test "$(git rev-parse HEAD^)" = "$frozen"
+            test "$(git rev-parse "$frozen^{tree}")" = 4b05b9edb071e2c362fe0539d370db1317a0e016
+            test "$(git rev-parse HEAD:.github/workflows/release-rust-browser-sdk.yml)" = 03f5c270d20da133dd7698380593f4e3c57757db
+            git diff --check "$frozen" HEAD
+            python3 - <<'PY'
+            import subprocess
+            delta=subprocess.check_output(["git","diff","--name-status","--no-renames","1ec8dd1e308f037883c4bbb9cfcce6da1aee7ddd","HEAD"],text=True).splitlines()
+            assert sorted(delta)==sorted(["M\t.github/workflows/release-rust-browser-sdk.yml","M\t.github/workflows/sdk-rust-browser-ci.yml"]),delta
+            PY
+            echo "mode=release" >> "$GITHUB_OUTPUT"
+            echo "EXACT_RELEASE_ACTIVATION_ROUTE"
+          else
+            echo "mode=full" >> "$GITHUB_OUTPUT"
+            echo "NORMAL_SDK_QUALIFICATION_ROUTE"
+          fi
+  release-verify:
+    needs: classify
+    if: needs.classify.outputs.mode == 'release'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      FROZEN: 1ec8dd1e308f037883c4bbb9cfcce6da1aee7ddd
+      TECHNICAL: 82f898de3786bea300ff1e1d1157023415daf59e
+      RUN_ID: "47496289554"
+      ARTIFACT_ID: "15922028238"
+      ZIP_HASH: ef6e7f57115c76f3947eab4bcaa670d56af748d35430dfb7096511b8ca09975a
+      SDK_TAG: rust-browser-sdk-v1.0.0
+      NPM_PACKAGE: "@vibtoolshq/licenx-browser"
+      TARBALL: vibtoolshq-licenx-browser-1.0.0.tgz
+      TARBALL_HASH: 77e1d3648e925b938c7b0e87b2be4a03c317cc489bf1bcb3bf63c06f45e1b93b
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Frozen source and accepted qualification
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          git merge-base --is-ancestor "$FROZEN" HEAD
+          git diff --exit-code "$FROZEN" HEAD -- . ':(exclude).github/workflows/release-rust-browser-sdk.yml' ':(exclude).github/workflows/sdk-rust-browser-ci.yml'
+          python3 - <<'PY'
+          import os, subprocess
+          changes=subprocess.check_output(["git","diff","--name-status","--no-renames",os.environ["FROZEN"],"HEAD"],text=True).splitlines()
+          assert sorted(changes)==sorted(["M\t.github/workflows/release-rust-browser-sdk.yml","M\t.github/workflows/sdk-rust-browser-ci.yml"]),changes
+          print("EXACT_TWO_WORKFLOW_SCOPE_PASS")
+          PY
+          git diff --check "$FROZEN" HEAD
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID" > "$RUNNER_TEMP/run.json"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/artifacts" > "$RUNNER_TEMP/artifacts.json"
+          python3 - <<'PY'
+          import os,pathlib,json
+          root=pathlib.Path(os.environ["RUNNER_TEMP"])
+          r=json.loads((root/"run.json").read_text())
+          assert r["head_sha"]==os.environ["TECHNICAL"] and r["conclusion"]=="success" and r["status"]=="completed"
+          assert r["path"]==".github/workflows/sdk-rust-browser-ci.yml"
+          a=[a for a in json.loads((root/"artifacts.json").read_text())["artifacts"] if str(a["id"])==os.environ["ARTIFACT_ID"]]
+          assert len(a)==1 and a[0]["name"]=="p03-sdk-candidate" and not a[0]["expired"]
+          assert a[0]["digest"]=="sha256:"+os.environ["ZIP_HASH"]
+          PY
+      - name: Verify exact archive and evidence bytes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$ARTIFACT_ID/zip" > "$RUNNER_TEMP/qualified.zip"
+          echo "$ZIP_HASH  $RUNNER_TEMP/qualified.zip" | sha256sum -c
+          python3 - <<'PY'
+          import os,pathlib,zipfile,hashlib,json,stat
+          root=pathlib.Path(os.environ["RUNNER_TEMP"])
+          dest=root/"qualified"; dest.mkdir()
+          expected={
+            "licenx-core-1.0.0.crate":"37696916386ed875ac37dac08abbf3d29a6f8abe6ffc170263e20bc04722b487",
+            "licenx-native-1.0.0.crate":"3f9414574e1ef7e226d4c37d9164a19f7ddf1e8b5cd17dca10c39539e7c1c34e",
+            "licenx-chrome.zip":"a3677da2b3b39fbf982333e03ff95e31e3e6938bec099b772720ab575dc1494c",
+            "licenx-firefox.zip":"61698ede297d7f6ec443189dcdb2606138b5813ec4af07eeb4b5cf1edb439e50",
+            "vibtoolshq-licenx-browser-1.0.0.tgz":os.environ["TARBALL_HASH"]}
+          with zipfile.ZipFile(root/"qualified.zip") as z:
+            names=z.namelist()
+            assert len(names)==len(set(names))
+            for i in z.infolist():
+              assert pathlib.PurePosixPath(i.filename).name==i.filename and "\\" not in i.filename and not i.is_dir()
+              assert not stat.S_ISLNK(i.external_attr>>16)
+              (dest/i.filename).write_bytes(z.read(i))
+          manifest={}
+          for line in (dest/"SHA256SUMS").read_text().splitlines():
+            digest,name=line.split("  ",1)
+            assert name not in manifest and pathlib.Path(name).name==name
+            assert hashlib.sha256((dest/name).read_bytes()).hexdigest()==digest
+            manifest[name]=digest
+          assert set(manifest)=={p.name for p in dest.iterdir()}-{"SHA256SUMS"}
+          assert all(manifest.get(k)==v for k,v in expected.items())
+          p=json.loads((dest/"provenance.json").read_text())
+          assert p["source"]["commit"]==os.environ["TECHNICAL"]
+          assert {x["name"]:x["sha256"] for x in p["subjects"]}==expected
+          checks=json.loads((dest/"g12-audit.json").read_text())["checks"]
+          assert len(checks)==6 and all(c["result"]=="PASS" for c in checks)
+          assert "sbom.cdx.json" in manifest
+          print("EXACT_QUALIFIED_ARCHIVES_AND_EVIDENCE_PASS")
+          PY
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: "22.22.0"
+      - name: Read-only npm authentication and scope preflight
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -z "$NODE_AUTH_TOKEN" ]; then
+            echo "::error::NPM_TOKEN is not available to this Actions job"
+            exit 1
+          fi
+          umask 077
+          export NPM_CONFIG_USERCONFIG="$RUNNER_TEMP/npm-auth"
+          trap 'rm -f "$NPM_CONFIG_USERCONFIG"' EXIT
+          printf '%s\n' '//registry.npmjs.org/:_authToken=${NODE_AUTH_TOKEN}' > "$NPM_CONFIG_USERCONFIG"
+          if ! identity=$(npm whoami --registry=https://registry.npmjs.org/ 2>/dev/null); then
+            echo "::error::NPM_TOKEN is available to Actions but npm authentication failed"
+            exit 1
+          fi
+          echo "NPM_TOKEN_AUTHENTICATION_PASS"
+          [[ "$identity" =~ ^[a-zA-Z0-9_-]+$ ]]
+          if ! npm org ls vibtoolshq "$identity" --json --registry=https://registry.npmjs.org/ > "$RUNNER_TEMP/npm-role.json" 2>/dev/null; then
+            echo "::error::Authenticated token could not establish membership in npm organization vibtoolshq (qualified package scope)"
+            exit 1
+          fi
+          IDENTITY="$identity" python3 - <<'PY'
+          import os,json,pathlib
+          roles=json.loads((pathlib.Path(os.environ["RUNNER_TEMP"])/"npm-role.json").read_text())
+          assert roles.get(os.environ["IDENTITY"]) in ("owner","admin","developer","member")
+          print("NPM_AUTHENTICATED_SCOPE_MEMBERSHIP_PASS")
+          PY
+          test "$(curl -sS -o /dev/null -w '%{http_code}' 'https://registry.npmjs.org/@vibtoolshq%2flicenx-browser')" = 404
+          echo "NPM_NAME_NOT_FOUND_PUBLICLY"
+          echo "Token membership is not proof of first-publish grant; separately verified authority is mandatory before merge and dispatch."
   packages:
+    needs: classify
+    if: needs.classify.outputs.mode == 'full'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     outputs:
@@ -475,18 +635,34 @@ jobs:
 
   final:
     if: always()
-    needs: [packages,integration,native-package-smoke]
+    needs: [classify,release-verify,packages,integration,native-package-smoke]
     runs-on: ubuntu-24.04
     steps:
       - name: Reject any failed required qualification
         env:
+          CLASSIFIER: ${{ needs.classify.result }}
+          MODE: ${{ needs.classify.outputs.mode }}
+          RELEASE_VERIFY: ${{ needs.release-verify.result }}
           PACKAGES: ${{ needs.packages.result }}
           AUDIT: ${{ needs.packages.outputs.audit }}
           INTEGRATION: ${{ needs.integration.result }}
           PORTABLE: ${{ needs.native-package-smoke.result }}
         run: |
-          test "$PACKAGES" = success
-          test "$AUDIT" = success
-          test "$INTEGRATION" = success
-          test "$PORTABLE" = success
-          echo "G10_G11_G12_FINAL_PASS"
+          set -euo pipefail
+          test "$CLASSIFIER" = success
+          if [ "$MODE" = release ]; then
+            test "$RELEASE_VERIFY" = success
+            test "$PACKAGES" = skipped
+            test "$INTEGRATION" = skipped
+            test "$PORTABLE" = skipped
+            echo "RELEASE_CONFIGURATION_QUALIFICATION_PASS_NO_REBUILD"
+          elif [ "$MODE" = full ]; then
+            test "$RELEASE_VERIFY" = skipped
+            test "$PACKAGES" = success
+            test "$AUDIT" = success
+            test "$INTEGRATION" = success
+            test "$PORTABLE" = success
+            echo "G10_G11_G12_FINAL_PASS"
+          else
+            exit 1
+          fi
