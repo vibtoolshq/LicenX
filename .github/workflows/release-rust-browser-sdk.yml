@@ -24,7 +24,7 @@ env:
   TARBALL: licenx-1.0.0.tgz
 jobs:
   verify:
-    if: github.repository == 'vibtoolshq/LicenX' && ((github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'sdk/rust-wasm-01') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/tags/rust-browser-sdk-v1.0.0'))
+    if: github.repository == 'vibtoolshq/LicenX' && ((github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'sdk/rust-wasm-01') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'))
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     outputs:
@@ -120,7 +120,7 @@ jobs:
           echo "Authentication and name availability are not proof of token first-publication grants."
 
   publish:
-    if: github.event_name == 'workflow_dispatch' && github.repository == 'vibtoolshq/LicenX' && github.ref == 'refs/tags/rust-browser-sdk-v1.0.0'
+    if: github.event_name == 'workflow_dispatch' && github.repository == 'vibtoolshq/LicenX' && github.ref == 'refs/heads/main'
     needs: verify
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -142,7 +142,10 @@ jobs:
           set -euo pipefail
           [[ "$PR_NUMBER" =~ ^[1-9][0-9]*$ ]]
           test "$PR_NUMBER" = 5
-          test "$(git rev-parse HEAD^)" = 590f05b776bf715f17ec4d5633511270ae22d0e0
+          test "$(git rev-parse HEAD^)" = c83187e6458ef01babad63167d8338dde2776a18
+          test "$(git ls-remote origin refs/tags/$SDK_TAG | cut -f1)" = c83187e6458ef01babad63167d8338dde2776a18
+          test "$(git rev-parse c83187e6458ef01babad63167d8338dde2776a18^{tree})" = d1b27b6054d8f0275db5b060bf9e890ec3ef6cad
+          test "$(git diff --name-status c83187e6458ef01babad63167d8338dde2776a18 HEAD)" = "$(printf 'M\t.github/workflows/release-rust-browser-sdk.yml')"
           test "$(git diff --name-status 590f05b776bf715f17ec4d5633511270ae22d0e0 HEAD)" = "$(printf 'M\t.github/workflows/release-rust-browser-sdk.yml')"
           git diff --check 590f05b776bf715f17ec4d5633511270ae22d0e0 HEAD
           git merge-base --is-ancestor ba77b583b86c5a4a29cc21bcf451b5490ee8f449 HEAD
@@ -161,7 +164,9 @@ jobs:
           test "$(git rev-parse HEAD)" = "$(git ls-remote origin refs/heads/main | cut -f1)"
           gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" > "$RUNNER_TEMP/pr.json"
           gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/reviews" > "$RUNNER_TEMP/reviews.json"
-          gh api -H 'X-GitHub-Api-Version: 2026-03-10' "repos/$GITHUB_REPOSITORY/immutable-releases" > "$RUNNER_TEMP/immutable.json"
+          # Administrator policy GET is not available to GITHUB_TOKEN (run 47509057482 HTTP 403).
+          # The authorized administrator verifies enabled=true immediately before dispatch.
+          # The published release must still report immutable=true; no setting is disabled.
           gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases" > "$RUNNER_TEMP/releases.json"
           python3 - <<'PY'
           import os,pathlib,json,subprocess
@@ -184,9 +189,8 @@ jobs:
             run=json.loads(subprocess.check_output(["gh","api","repos/"+os.environ["GITHUB_REPOSITORY"]+"/actions/runs/"+str(run_id)],text=True))
             assert run["head_sha"]==h and run["conclusion"]=="success" and run["status"]=="completed"
           print("OWNER_AUTHORIZED_MERGE_AND_ACCEPTED_SECURITY_CI_PASS")
-          assert load("immutable.json")["enabled"] is True
           assert not any(r["tag_name"]==os.environ["SDK_TAG"] for page in load("releases.json") for r in page)
-          print("IMMUTABLE_POLICY_PASS_NO_FABRICATED_REVIEW")
+          print("EXACT_TAG_AND_OWNER_MERGE_PASS_IMMUTABILITY_CHECKED_ON_PUBLICATION")
           PY
       - name: Fetch exact accepted metadata-only package artifact
         env:
