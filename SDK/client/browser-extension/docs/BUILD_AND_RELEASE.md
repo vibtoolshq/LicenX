@@ -1,11 +1,7 @@
-# Build and package
+# Build and release (v1.0.0 candidate)
 
-Qualification uses authorized GitHub-hosted runner only. Rust 1.93.0, wasm32-unknown-unknown, wasm-bindgen crate/CLI 0.2.130, Cargo.lock, Node 22 and npm lock. From SDK/client/browser-extension on approved build environment:
+Authorized GitHub-hosted qualification uses the frozen lockfiles and reuses the accepted Rust 1.93.0 / wasm-bindgen 0.2.130 binary only with exact source and SHA256 evidence. Local JS/TS and WASM are packaged with dependency notices, own LICENSE and separate Chromium/Firefox MV3 examples. Candidate files: licenx-chrome.zip, licenx-firefox.zip and vibtoolshq-licenx-browser-1.0.0.tgz. Exact tarball installation, actual installed browser integration, SHA256 manifest, dependency/security/license audit, SBOM and provenance are required.
 
-```sh
-npm ci
-npm run build
-npm run package
-```
+The proposed npm name is @vibtoolshq/licenx-browser, version 1.0.0. Verify namespace and publisher authority, version availability and exact approved bytes before a separately authorized publication. The release preflight is read-only. Browser store signing is separate. No production, registry or store release claim.
 
-Build creates local dist/ JS, TypeScript declarations and optimized WASM (custom wasm-release profile, LTO/size/strip), build-info.json raw/gzip bytes and SHA256. Package creates ignored pkg/ Chrome/Firefox ZIPs and npm tarball with SHA256SUMS; no publish. 500 KiB optimization target is not a hard gate; report actual bytes. Qualification uses generated public vectors from frozen Node signer, ephemeral local HTTPS certificates and installed Chromium/Firefox extensions. Fixture configuration/test scripts are not in package artifacts. No live license/customer data. Registry ownership, final dependency/SBOM/license audit and release are separate Phase-03 approval.
+[English guide](GUIDE_EN.md) · [বাংলা গাইড](GUIDE_BN.md) · [Compatibility](COMPATIBILITY.md)

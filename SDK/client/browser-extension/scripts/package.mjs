@@ -5,6 +5,10 @@ import {spawnSync} from "node:child_process";
 import {createHash} from "node:crypto";
 const root=fileURLToPath(new URL("../",import.meta.url)),out=join(root,"pkg");
 rmSync(out,{recursive:true,force:true});mkdirSync(out,{recursive:true});
+if(process.env.P03_CI==="1"){
+ const notices=join(process.env.P03_OUT??"","THIRD_PARTY_NOTICES.txt");
+ cpSync(notices,join(root,"dist","THIRD_PARTY_NOTICES.txt"));
+}
 function run(cmd,args,cwd){const p=spawnSync(cmd,args,{cwd,stdio:"inherit",shell:false});if(p.status!==0)throw Error(cmd+" failed");}
 function walk(dir){return readdirSync(dir).flatMap(n=>{const p=join(dir,n);return statSync(p).isDirectory()?walk(p):[p];});}
 for(const browser of ["chrome","firefox"]){

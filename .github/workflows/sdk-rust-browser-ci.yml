@@ -1,26 +1,30 @@
-name: SDK Browser Qualification (Phase-02)
+name: SDK Final Qualification (Phase-03)
 on:
   push:
     branches: ["sdk/rust-wasm-01"]
     paths:
-      - "SDK/client/browser-extension/**"
-      - "!SDK/client/browser-extension/package-lock.json"
-      - "SDK/client/rust/Cargo.toml"
+      - "SDK/protocol/tests/disposable-integration.mjs"
+      - "SDK/protocol/tests/browser-acceptance.mjs"
+      - "SDK/protocol/tests/artifact-audit.mjs"
+      - "SDK/client/rust/scripts/package.mjs"
+      - "SDK/client/rust/**/Cargo.toml"
       - "SDK/client/rust/Cargo.lock"
-      - "SDK/client/rust/crates/licenx-wasm/**"
-      - "SDK/protocol/test-vectors/**"
+      - "SDK/client/browser-extension/package.json"
+      - "SDK/client/browser-extension/package-lock.json"
+      - "SDK/client/browser-extension/scripts/package.mjs"
       - ".github/workflows/sdk-rust-browser-ci.yml"
-
+      - ".github/workflows/release-rust-browser-sdk.yml"
 permissions:
   contents: read
-# Phase-01 native evidence: runs 47488286897 and 47488775632.
-# Phase-02 reuses it only while the core/native source and existing lock entries
-# are byte-identical. Phase-03 restores the full integrated qualification.
+  actions: read
+env:
+  P03_CI: "1"
 jobs:
-  wasm:
-    if: github.event.before != '2696bc4ba8200cba3ec260a6fc9a6ece0928c51c'
+  packages:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 25
+    outputs:
+      audit: ${{ steps.audit.outcome }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -32,241 +36,358 @@ jobs:
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
         with:
           python-version: "3.12.16"
-      - name: Preserve accepted native and existing server bytes
+      - name: Frozen parent, cumulative preservation and exact P03 scope
         shell: bash
         run: |
           set -euo pipefail
-          base=53c75b786878e7b5c03857ede4470548f9d542aa
+          base=fe7f91a34e7b2bb6ecca9b9cd3756fe07fc00511
+          git merge-base --is-ancestor "$base" HEAD
+          test "$(git rev-parse "$base^{tree}")" = 29a77d34f7c666489fe4fa62b41a319d5376d55f
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = a9052e1e8113dd3cbf52bef4640eb406e709280e
           git diff --check "$base" HEAD
-          git diff --exit-code "$base" HEAD -- SDK/client/python SDK/client/rust/crates/licenx-core SDK/client/rust/crates/licenx-native SDK/client/rust/examples server.ts src/server src/components src/App.tsx src/services package.json package-lock.json
+          git diff --exit-code a9052e1e8113dd3cbf52bef4640eb406e709280e HEAD -- SDK/client/python server.ts src/server src/components src/App.tsx src/services engine/socketcore tests scripts package.json package-lock.json Dockerfile compose.yaml deploy
+          git diff --exit-code 34c91cbdddfe8412cff2421b18db4c20e1502573 HEAD -- SDK/client/browser-extension/src SDK/client/browser-extension/examples SDK/client/browser-extension/scripts/build.mjs SDK/client/rust/crates/licenx-wasm SDK/client/rust/crates/licenx-core/src SDK/client/rust/Cargo.toml SDK/client/rust/Cargo.lock
           python - <<'PY'
-          import pathlib,subprocess,tomllib
-          p='SDK/client/rust/Cargo.lock'
-          old=tomllib.loads(subprocess.check_output(['git','show','53c75b786878e7b5c03857ede4470548f9d542aa:'+p],text=True))
-          new=tomllib.loads(pathlib.Path(p).read_text())
-          assert [x for x in new['package'] if x['name']!='licenx-wasm']==old['package']
-          print('NATIVE_LOCK_ENTRIES_UNCHANGED')
+          import subprocess
+          allowed=set(["SDK/protocol/tests/disposable-integration.mjs","SDK/protocol/tests/browser-acceptance.mjs","SDK/protocol/tests/artifact-audit.mjs","SDK/client/rust/scripts/package.mjs",".github/workflows/release-rust-browser-sdk.yml","README.md","MEMORY.md","SDK/README.md","docs/MANIFEST.md","docs/dev/index.md","docs/dev/codebase-structure.md","docs/dev/building-packaging.md","docs/dev/testing.md","docs/users/features/index.md","docs/users/features/rust-sdk.md","docs/users/features/browser-sdk.md","docs/reference/audit-coverage.md","docs/reference/known-limitations.md",".vibtools/docs.config.json",".github/workflows/sdk-rust-browser-ci.yml","SDK/protocol/CONTRACT.md","SDK/protocol/SECURITY.md","SDK/client/rust/Cargo.toml","SDK/client/rust/Cargo.lock","SDK/client/rust/crates/licenx-core/Cargo.toml","SDK/client/rust/crates/licenx-native/Cargo.toml","SDK/client/rust/README.md","SDK/client/rust/CHANGELOG.md","SDK/client/rust/docs/COMPATIBILITY.md","SDK/client/rust/docs/BUILD_AND_RELEASE.md","SDK/client/rust/docs/README.md","SDK/client/browser-extension/README.md","SDK/client/browser-extension/CHANGELOG.md","SDK/client/browser-extension/package.json","SDK/client/browser-extension/package-lock.json","SDK/client/browser-extension/docs/COMPATIBILITY.md","SDK/client/browser-extension/docs/BUILD_AND_RELEASE.md","SDK/client/browser-extension/docs/README.md","SDK/client/browser-extension/scripts/package.mjs"])
+          changed=set(subprocess.check_output(["git","diff","--name-only","fe7f91a34e7b2bb6ecca9b9cd3756fe07fc00511","HEAD"],text=True).splitlines())
+          assert changed and changed<=allowed,changed-allowed
+          print("P03_EXACT_SCOPE_PASS",len(changed))
           PY
-      - name: Pinned WASM toolchain and shared vectors
-        shell: bash
-        run: |
-          set -euo pipefail
-          rustup toolchain install 1.93.0 --profile minimal --target wasm32-unknown-unknown
-          mkdir -p "$RUNNER_TEMP/wasm-bindgen"
-          curl --proto '=https' --tlsv1.2 --fail --location --silent --show-error \
-            https://github.com/wasm-bindgen/wasm-bindgen/releases/download/0.2.130/wasm-bindgen-0.2.130-x86_64-unknown-linux-musl.tar.gz \
-            -o "$RUNNER_TEMP/wasm-bindgen.tar.gz"
-          echo '9687f3bb551b9f66f37ed32a40d7913a00f7962db653054e56857bc306c3227f  '"$RUNNER_TEMP/wasm-bindgen.tar.gz" | sha256sum --check
-          tar -xzf "$RUNNER_TEMP/wasm-bindgen.tar.gz" -C "$RUNNER_TEMP/wasm-bindgen" --strip-components=1
-          echo "$RUNNER_TEMP/wasm-bindgen" >> "$GITHUB_PATH"
-          "$RUNNER_TEMP/wasm-bindgen/wasm-bindgen" --version
-          node --experimental-strip-types SDK/protocol/test-vectors/generate.mjs "$RUNNER_TEMP/vectors.json"
-          python -m pip install --disable-pip-version-check 'cryptography==51.0.1'
-          PYTHONDONTWRITEBYTECODE=1 python SDK/protocol/tests/verify-python.py "$RUNNER_TEMP/vectors.json"
-          export LICENX_VECTORS="$RUNNER_TEMP/vectors.json"
-          cd SDK/client/rust
-          cargo +1.93.0 metadata --locked --format-version 1 > /dev/null
-          cargo +1.93.0 tree -p licenx-wasm --target wasm32-unknown-unknown --locked > "$RUNNER_TEMP/wasm-dependencies.txt"
-          if grep -E 'licenx-native |reqwest |tokio |tokio-tungstenite |rustls |ring |rustls-native-certs ' "$RUNNER_TEMP/wasm-dependencies.txt"; then exit 1; fi
-          cargo +1.93.0 test -p licenx-wasm --locked --test wasm_protocol
-      - name: Resolve browser lock and build optimized local WASM/TS packages
-        shell: bash
-        run: |
-          set -euo pipefail
-          cd SDK/client/browser-extension
-          if [ ! -f package-lock.json ]; then npm install --package-lock-only --ignore-scripts --no-audit --no-fund; fi
-          npm ci --ignore-scripts --no-audit --no-fund
-          npm run build
-          npm run package
-          python - <<'PY'
-          import pathlib,hashlib,base64
-          b=pathlib.Path('package-lock.json').read_bytes()
-          print('BROWSER_LOCK_SHA256='+hashlib.sha256(b).hexdigest())
-          s=base64.b64encode(b).decode()
-          for i in range(0,len(s),120): print('BROWSER_LOCK_CHUNK:'+s[i:i+120])
-          PY
-      - name: WASM runtime, HTTPS lifecycle, security and package tests
-        shell: bash
-        run: |
-          set -euo pipefail
-          fixture=$(mktemp -d)
-          pid=""
-          cleanup() { if [ -n "$pid" ]; then kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true; fi; rm -rf "$fixture"; }
-          trap cleanup EXIT
-          cat > "$fixture/ca.cnf" <<'EOF'
-          [req]
-          distinguished_name = dn
-          prompt = no
-          x509_extensions = ca
-          [dn]
-          CN = LicenX Disposable Browser CA
-          [ca]
-          basicConstraints = critical,CA:TRUE
-          keyUsage = critical,keyCertSign,cRLSign
-          subjectKeyIdentifier = hash
-          EOF
-          cat > "$fixture/server.cnf" <<'EOF'
-          [req]
-          distinguished_name = dn
-          prompt = no
-          [dn]
-          CN = localhost
-          [leaf]
-          basicConstraints = critical,CA:FALSE
-          keyUsage = critical,digitalSignature,keyEncipherment
-          extendedKeyUsage = serverAuth
-          subjectAltName = DNS:localhost
-          subjectKeyIdentifier = hash
-          authorityKeyIdentifier = keyid,issuer
-          EOF
-          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -config "$fixture/ca.cnf" -keyout "$fixture/ca.key" -out "$fixture/ca.crt" 2>/dev/null
-          openssl req -new -newkey rsa:2048 -nodes -config "$fixture/server.cnf" -keyout "$fixture/server.key" -out "$fixture/server.csr" 2>/dev/null
-          openssl x509 -req -in "$fixture/server.csr" -CA "$fixture/ca.crt" -CAkey "$fixture/ca.key" -CAcreateserial -days 1 -extfile "$fixture/server.cnf" -extensions leaf -out "$fixture/server.crt" 2>/dev/null
-          npm install --prefix "$fixture" --no-save --ignore-scripts --no-audit --no-fund ws@8.22.0
-          export LICENX_MOCK_WS_MODULE="$fixture/node_modules/ws"
-          node --experimental-strip-types SDK/protocol/tests/mock-server.mjs "$fixture" > "$fixture/mock.log" 2>&1 &
-          pid=$!
-          for i in $(seq 1 100); do if [ -s "$fixture/url.txt" ]; then break; fi; sleep 0.1; done
-          test -s "$fixture/url.txt" || { cat "$fixture/mock.log"; exit 1; }
-          export LICENX_MOCK_URL=$(cat "$fixture/url.txt")
-          export LICENX_MOCK_KEY="$fixture/signing-public.pem"
-          export LICENX_MOCK_CA="$fixture/ca.crt"
-          export NODE_EXTRA_CA_CERTS="$fixture/ca.crt"
-          export LICENX_VECTORS="$RUNNER_TEMP/vectors.json"
-          cd SDK/client/browser-extension
-          npm test
-          node --experimental-strip-types --test --test-name-pattern='package manifest' tests/package.test.ts
-          mkdir -p "$RUNNER_TEMP/p02-inputs"
-          cp -a dist pkg package-lock.json "$RUNNER_TEMP/p02-inputs/"
-          cp "$RUNNER_TEMP/vectors.json" "$RUNNER_TEMP/wasm-dependencies.txt" "$RUNNER_TEMP/p02-inputs/"
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+          for f in SDK/protocol/tests/{disposable-integration,browser-acceptance,artifact-audit}.mjs SDK/client/rust/scripts/package.mjs SDK/client/browser-extension/scripts/package.mjs; do node --check "$f"; done
+          echo "P03_OUT=$RUNNER_TEMP/p03-output" >> "$GITHUB_ENV"
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
           name: p02-browser-qualified-inputs
+          run-id: 47491198426
+          github-token: ${{ github.token }}
           path: ${{ runner.temp }}/p02-inputs
+      - name: Exact accepted WASM and final package preparation
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$P03_OUT"
+          (cd "$RUNNER_TEMP/p02-inputs/pkg" && sha256sum --check SHA256SUMS)
+          echo 'eb8cfeb630edf68bceadde14ed0a96036a001c078e50b5dedc35acae4af6458d  '"$RUNNER_TEMP/p02-inputs/dist/wasm/licenx_wasm_bg.wasm" | sha256sum -c
+          python - <<'PY'
+          import json,os,pathlib
+          old=json.loads((pathlib.Path(os.environ["RUNNER_TEMP"])/"p02-inputs/package-lock.json").read_text())
+          new=json.loads(pathlib.Path("SDK/client/browser-extension/package-lock.json").read_text())
+          old["packages"][""]["license"]="MIT"
+          assert old==new,"npm dependency graph drift"
+          print("P02_RUNTIME_AND_LOCK_INPUTS_PRESERVED")
+          PY
+          rustup toolchain install 1.93.0 --profile minimal --target wasm32-unknown-unknown
+          node SDK/client/rust/scripts/package.mjs
+          cd SDK/client/browser-extension
+          npm ci --ignore-scripts --no-audit --no-fund
+          cp -a "$RUNNER_TEMP/p02-inputs/dist" .
+          npm run package
+          (cd pkg && sha256sum -c SHA256SUMS)
+          cp pkg/*.zip pkg/*.tgz "$P03_OUT/"
+          cp dist/build-info.json "$P03_OUT/wasm-build-info.json"
+      - name: G12 independent artifact, SBOM, license and security audit
+        id: audit
+        continue-on-error: true
+        shell: bash
+        run: node SDK/protocol/tests/artifact-audit.mjs
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: p03-sdk-candidate
+          path: ${{ runner.temp }}/p03-output
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 30
 
-  installed:
-    needs: wasm
-    if: always() && (needs.wasm.result == 'success' || (needs.wasm.result == 'skipped' && github.event.before == '2696bc4ba8200cba3ec260a6fc9a6ece0928c51c'))
-    permissions:
-      contents: read
-      actions: read
-    strategy:
-      fail-fast: false
-      matrix:
-        browser: [Chromium, Firefox]
+  integration:
+    needs: packages
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-          fetch-depth: 2
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: "22.22.0"
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
-        if: github.event.before != '2696bc4ba8200cba3ec260a6fc9a6ece0928c51c'
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
         with:
-          name: p02-browser-qualified-inputs
-          path: SDK/client/browser-extension/qualification-inputs
+          python-version: "3.12.16"
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
-        if: github.event.before == '2696bc4ba8200cba3ec260a6fc9a6ece0928c51c'
         with:
-          name: p02-browser-qualified-inputs
-          path: SDK/client/browser-extension/qualification-inputs
-          run-id: 47491198426
-          github-token: ${{ github.token }}
-      - name: Guard exact browser harness recovery delta
-        if: github.event.before == '2696bc4ba8200cba3ec260a6fc9a6ece0928c51c'
+          name: p03-sdk-candidate
+          path: ${{ runner.temp }}/p03-output
+      - name: Exact artifact install and isolated test dependencies
         shell: bash
         run: |
           set -euo pipefail
-          python3 - <<'PY'
-          import hashlib,pathlib,subprocess
-          parent='2696bc4ba8200cba3ec260a6fc9a6ece0928c51c'
-          expected={'SDK/client/browser-extension/tests/package.test.ts','.github/workflows/sdk-rust-browser-ci.yml'}
-          changed=set(subprocess.check_output(['git','diff','--name-only',parent,'HEAD'],text=True).splitlines())
-          assert changed==expected,changed
-          lock=pathlib.Path('SDK/client/browser-extension/package-lock.json').read_bytes()
-          assert hashlib.sha256(lock).hexdigest()=='38012edcf11b8627509313c355c2ed7278762904753a0d33e6cf8d81a0286751'
-          print('EXACT_BROWSER_HARNESS_DELTA_PASS')
+          echo "P03_OUT=$RUNNER_TEMP/p03-output" >> "$GITHUB_ENV"
+          echo "P03_FIXTURE=$RUNNER_TEMP/p03-fixture" >> "$GITHUB_ENV"
+          export P03_OUT="$RUNNER_TEMP/p03-output" P03_FIXTURE="$RUNNER_TEMP/p03-fixture"
+          mkdir -p "$P03_FIXTURE"
+          python - <<'PY'
+          import os,pathlib,tarfile,shutil,hashlib
+          root=pathlib.Path(os.environ["P03_FIXTURE"])
+          out=pathlib.Path(os.environ["P03_OUT"])
+          for line in (out/"SHA256SUMS").read_text().splitlines():
+              digest,name=line.split("  ",1)
+              assert pathlib.Path(name).name==name
+              assert hashlib.sha256((out/name).read_bytes()).hexdigest()==digest,name
+          crates=root/"crates"; crates.mkdir(parents=True,exist_ok=True)
+          for name in ("licenx-core","licenx-native"):
+              with tarfile.open(out/(name+"-1.0.0.crate"),"r:gz") as t:
+                  assert all(m.isfile() or m.isdir() for m in t.getmembers())
+                  t.extractall(crates,filter="data")
+          c=root/"consumer"; (c/"src").mkdir(parents=True,exist_ok=True)
+          (c/"Cargo.toml").write_text('''[package]
+          name = "p03-consumer"
+          version = "0.0.0"
+          edition = "2021"
+          [dependencies]
+          licenx-native = {path="../crates/licenx-native-1.0.0"}
+          tokio = {version="=1.49.0", features=["rt-multi-thread","macros"]}
+          serde_json = "1.0"
+          [patch.crates-io]
+          licenx-core = {path="../crates/licenx-core-1.0.0"}
+          ''')
+          shutil.copyfile("SDK/client/rust/Cargo.lock",c/"Cargo.lock")
+          (c/"src/main.rs").write_text('''#[tokio::main]
+          async fn main() {
+              let id=licenx_native::device::discover("p03-package-smoke").await.unwrap();
+              assert!(id.starts_with("HWID-RUST-"));
+              println!("INSTALLED_NATIVE_CRATES_PASS");
+          }
+          ''')
           PY
-      - name: Exact built artifact and actual browser
-        shell: bash
-        env:
-          BROWSER: ${{ matrix.browser }}
-        run: |
-          set -euo pipefail
-          cd SDK/client/browser-extension
-          if [ -f package-lock.json ]; then cmp package-lock.json qualification-inputs/package-lock.json; else cp qualification-inputs/package-lock.json package-lock.json; fi
-          cp -a qualification-inputs/dist qualification-inputs/pkg .
-          (cd pkg && sha256sum --check SHA256SUMS)
+          rustup toolchain install 1.93.0 --profile minimal
+          cargo +1.93.0 fetch --locked --manifest-path SDK/client/rust/Cargo.toml
+          python -m venv "$P03_FIXTURE/venv"
+          "$P03_FIXTURE/venv/bin/python" -m pip install --disable-pip-version-check 'cryptography==51.0.1'
+          "$P03_FIXTURE/venv/bin/python" -m pip install --no-deps ./SDK/client/python/licenx
+          "$P03_FIXTURE/venv/bin/python" -c 'from importlib.metadata import version; assert version("licenx")=="1.2.9"; print("PYTHON_1_2_9_INSTALL_PASS")'
+          echo "P03_PYTHON=$P03_FIXTURE/venv/bin/python" >> "$GITHUB_ENV"
+          mkdir "$P03_FIXTURE/npm-consumer"
+          cd "$P03_FIXTURE/npm-consumer"
+          npm install --offline --ignore-scripts --no-audit --no-fund "$P03_OUT/vibtoolshq-licenx-browser-1.0.0.tgz"
+          node --input-type=module -e 'import {Client,registerBackground} from "@vibtoolshq/licenx-browser"; if(typeof Client!=="function"||typeof registerBackground!=="function")process.exit(1); console.log("INSTALLED_NPM_IMPORT_PASS")'
+          cat > check.mts <<'TS'
+          import {Client, type Config, type Status} from "@vibtoolshq/licenx-browser";
+          export async function verify(c: Config): Promise<Status> { return (await Client.create(c)).status(); }
+          TS
+          cd "$GITHUB_WORKSPACE/SDK/client/browser-extension"
           npm ci --ignore-scripts --no-audit --no-fund
-          if [ "$BROWSER" = Chromium ]; then npx --no-install playwright install chromium; else firefox --version; geckodriver --version; fi
+          node node_modules/typescript/bin/tsc --noEmit --strict --module NodeNext --moduleResolution NodeNext --target ES2022 "$P03_FIXTURE/npm-consumer/check.mts"
+          echo "INSTALLED_NPM_TYPES_PASS"
+          npx --no-install playwright install chromium
+          firefox --version
+          geckodriver --version
           command -v certutil
-      - name: Installed extension lifecycle and negative tests
+      - name: Prepare isolated existing backend and dynamic loopback proxy
+        id: disposable
         shell: bash
-        env:
-          BROWSER: ${{ matrix.browser }}
         run: |
           set -euo pipefail
-          fixture=$(mktemp -d)
-          pid=""
-          cleanup() { if [ -n "$pid" ]; then kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true; fi; rm -rf "$fixture"; }
-          trap cleanup EXIT
-          cat > "$fixture/ca.cnf" <<'EOF'
-          [req]
-          distinguished_name = dn
-          prompt = no
-          x509_extensions = ca
-          [dn]
-          CN = LicenX Disposable Browser CA
-          [ca]
-          basicConstraints = critical,CA:TRUE
-          keyUsage = critical,keyCertSign,cRLSign
-          subjectKeyIdentifier = hash
+          umask 077
+          test "$GITHUB_ACTIONS" = true
+          test ! -e .env
+          password=$(openssl rand -hex 24)
+          owner=$(openssl rand -hex 32)
+          echo "::add-mask::$password"
+          echo "::add-mask::$owner"
+          export COMPOSE_PROJECT_NAME="licenx_p03_$GITHUB_RUN_ID"
+          export DOMAIN=localhost ACME_EMAIL=ci@example.invalid POSTGRES_DB=licenx_ci POSTGRES_USER=licenx_ci POSTGRES_PASSWORD="$password"
+          export DATABASE_URL="postgresql://licenx_ci:$password@postgres:5432/licenx_ci?sslmode=disable"
+          export OWNER_SETUP_CODE_SHA256=$(printf '%s' "$owner" | sha256sum | cut -d' ' -f1)
+          export LICENX_REALTIME_TRANSPORT_ENABLED=true LICENX_ADMIN_REALTIME_ENABLED=false LICENX_SOURCE_REVISION="$GITHUB_SHA"
+          export COMPOSE_FILE="$GITHUB_WORKSPACE/compose.yaml:$P03_FIXTURE/compose.ci.yaml"
+          cat > "$P03_FIXTURE/compose.ci.yaml" <<'YAML'
+          services:
+            caddy:
+              ports: !override
+                - target: 80
+                  host_ip: 127.0.0.1
+                  protocol: tcp
+                - target: 443
+                  host_ip: 127.0.0.1
+                  protocol: tcp
+                - target: 443
+                  host_ip: 127.0.0.1
+                  protocol: udp
+          networks:
+            frontend:
+              name: licenx_p03_${{ github.run_id }}_frontend
+          YAML
+          for v in COMPOSE_PROJECT_NAME DOMAIN ACME_EMAIL POSTGRES_DB POSTGRES_USER POSTGRES_PASSWORD DATABASE_URL OWNER_SETUP_CODE_SHA256 LICENX_REALTIME_TRANSPORT_ENABLED LICENX_ADMIN_REALTIME_ENABLED LICENX_SOURCE_REVISION COMPOSE_FILE; do printf '%s=%s\n' "$v" "$(printenv "$v")" >> "$GITHUB_ENV"; done
+          echo "P03_OWNER_CODE=$owner" >> "$GITHUB_ENV"
+          docker compose --profile standalone-https config --format json | python -c 'import json,sys; s=json.load(sys.stdin)["services"]; p=s["caddy"]["ports"]; assert len(p)==3 and all(x["host_ip"]=="127.0.0.1" and x.get("published") in (None,"","0",0) for x in p); assert not s["app"].get("ports") and not s["postgres"].get("ports"); print("LOOPBACK_COMPOSE_MODEL_PASS")'
+          docker compose --profile standalone-https up --detach --build --wait --wait-timeout 180
+          binding=$(docker compose --profile standalone-https port --protocol tcp caddy 443)
+          [[ "$binding" =~ ^127\.0\.0\.1:([1-9][0-9]{3,4})$ ]]
+          port=$(printf '%s' "$binding" | cut -d: -f2)
+          origin="https://localhost:$port"
+          docker compose cp caddy:/data/caddy/pki/authorities/local/root.crt "$P03_FIXTURE/ca.crt"
+          curl --cacert "$P03_FIXTURE/ca.crt" --fail --silent --show-error --retry 10 --retry-all-errors "$origin/api/ready" | grep -q '"status":"ready"'
+          image=$(docker compose images -q app | head -1)
+          test "$(docker image inspect "$image" --format '{{index .Config.Labels "org.opencontainers.image.revision"}}')" = "$GITHUB_SHA"
+          docker compose cp app:/app/node_modules/ws "$P03_FIXTURE/ws"
+          test -f "$P03_FIXTURE/ws/wrapper.mjs"
+          echo "P03_ORIGIN=$origin" >> "$GITHUB_ENV"
+          echo "NODE_EXTRA_CA_CERTS=$P03_FIXTURE/ca.crt" >> "$GITHUB_ENV"
+          echo "SSL_CERT_FILE=$P03_FIXTURE/ca.crt" >> "$GITHUB_ENV"
+          echo "REQUESTS_CA_BUNDLE=$P03_FIXTURE/ca.crt" >> "$GITHUB_ENV"
+          echo "ACTUAL_BACKEND_READY_REVISION_PASS"
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=LicenX P03 Relay CA' -addext 'basicConstraints=critical,CA:TRUE' -addext 'keyUsage=critical,keyCertSign,cRLSign' -addext 'subjectKeyIdentifier=hash' -keyout "$P03_FIXTURE/relay-ca.key" -out "$P03_FIXTURE/relay-ca.crt" 2>/dev/null
+          openssl req -new -newkey rsa:2048 -nodes -subj /CN=localhost -keyout "$P03_FIXTURE/relay.key" -out "$P03_FIXTURE/relay.csr" 2>/dev/null
+          cat > "$P03_FIXTURE/relay.ext" <<'EOF'
+          basicConstraints=critical,CA:FALSE
+          keyUsage=critical,digitalSignature,keyEncipherment
+          extendedKeyUsage=serverAuth
+          subjectAltName=DNS:localhost
+          subjectKeyIdentifier=hash
+          authorityKeyIdentifier=keyid,issuer
           EOF
-          cat > "$fixture/server.cnf" <<'EOF'
-          [req]
-          distinguished_name = dn
-          prompt = no
-          [dn]
-          CN = localhost
-          [leaf]
-          basicConstraints = critical,CA:FALSE
-          keyUsage = critical,digitalSignature,keyEncipherment
-          extendedKeyUsage = serverAuth
-          subjectAltName = DNS:localhost
-          subjectKeyIdentifier = hash
-          authorityKeyIdentifier = keyid,issuer
-          EOF
-          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -config "$fixture/ca.cnf" -keyout "$fixture/ca.key" -out "$fixture/ca.crt" 2>/dev/null
-          openssl req -new -newkey rsa:2048 -nodes -config "$fixture/server.cnf" -keyout "$fixture/server.key" -out "$fixture/server.csr" 2>/dev/null
-          openssl x509 -req -in "$fixture/server.csr" -CA "$fixture/ca.crt" -CAkey "$fixture/ca.key" -CAcreateserial -days 1 -extfile "$fixture/server.cnf" -extensions leaf -out "$fixture/server.crt" 2>/dev/null
-          npm install --prefix "$fixture" --no-save --ignore-scripts --no-audit --no-fund ws@8.22.0
-          export LICENX_MOCK_WS_MODULE="$fixture/node_modules/ws"
-          node --experimental-strip-types SDK/protocol/tests/mock-server.mjs "$fixture" > "$fixture/mock.log" 2>&1 &
-          pid=$!
-          for i in $(seq 1 100); do if [ -s "$fixture/url.txt" ]; then break; fi; sleep 0.1; done
-          test -s "$fixture/url.txt" || { cat "$fixture/mock.log"; exit 1; }
-          export LICENX_MOCK_URL=$(cat "$fixture/url.txt")
-          export LICENX_MOCK_KEY="$fixture/signing-public.pem"
-          export LICENX_MOCK_CA="$fixture/ca.crt"
-          export NODE_EXTRA_CA_CERTS="$fixture/ca.crt"
-          if [ "$BROWSER" = Chromium ]; then
-            mkdir -p "$HOME/.pki/nssdb"
-            if [ ! -f "$HOME/.pki/nssdb/cert9.db" ]; then certutil -N --empty-password -d "sql:$HOME/.pki/nssdb"; fi
-            certutil -A -d "sql:$HOME/.pki/nssdb" -n "LicenX Disposable Browser CA" -t "C,," -i "$fixture/ca.crt"
-          fi
-          cd SDK/client/browser-extension
-          node --experimental-strip-types --test --test-name-pattern="actual $BROWSER MV3 installed extension" tests/package.test.ts 2>&1 | tee installed-browser.log
-          grep -q 'INSTALLED_EXTENSION_PASS=' installed-browser.log
+          openssl x509 -req -in "$P03_FIXTURE/relay.csr" -CA "$P03_FIXTURE/relay-ca.crt" -CAkey "$P03_FIXTURE/relay-ca.key" -CAcreateserial -days 1 -extfile "$P03_FIXTURE/relay.ext" -out "$P03_FIXTURE/relay.crt" 2>/dev/null
+          mkdir -p "$HOME/.pki/nssdb"
+          if [ ! -f "$HOME/.pki/nssdb/cert9.db" ]; then certutil -N --empty-password -d "sql:$HOME/.pki/nssdb"; fi
+          certutil -A -d "sql:$HOME/.pki/nssdb" -n 'LicenX P03 Backend CA' -t "C,," -i "$P03_FIXTURE/ca.crt"
+          certutil -A -d "sql:$HOME/.pki/nssdb" -n 'LicenX P03 Relay CA' -t "C,," -i "$P03_FIXTURE/relay-ca.crt"
+      - name: G10 actual server protocol and installed Python/native SDK
+        id: protocol
+        continue-on-error: true
+        run: node SDK/protocol/tests/disposable-integration.mjs
+      - name: G11 installed native consumer lock provenance
+        if: always() && steps.disposable.outcome == 'success'
+        id: lock
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -x "$P03_FIXTURE/consumer/target/debug/p03-consumer"
+          python - <<'PY'
+          import os,pathlib,tomllib
+          def entries(p):
+              return {(x["name"],x["version"],x.get("source"),x.get("checksum")) for x in tomllib.loads(pathlib.Path(p).read_text())["package"] if x.get("source")}
+          used=entries(pathlib.Path(os.environ["P03_FIXTURE"])/"consumer/Cargo.lock")
+          frozen=entries("SDK/client/rust/Cargo.lock")
+          assert used and used<=frozen,used-frozen
+          print("INSTALLED_CRATE_LOCK_SUBSET_PASS",len(used))
+          PY
+      - name: G10/G11 installed Chromium and Firefox extension against backend
+        if: always() && steps.disposable.outcome == 'success'
+        id: browsers
+        continue-on-error: true
+        run: node SDK/protocol/tests/browser-acceptance.mjs
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: p02-installed-${{ matrix.browser }}
-          path: SDK/client/browser-extension/installed-browser.log
+          name: p03-integration-evidence
+          path: |
+            ${{ runner.temp }}/p03-output/g10-integration.json
+            ${{ runner.temp }}/p03-output/g10-g11-browser.json
           if-no-files-found: warn
-          retention-days: 14
+          retention-days: 30
+      - name: Cleanup only this disposable Compose project
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "${COMPOSE_PROJECT_NAME:-}" = "licenx_p03_$GITHUB_RUN_ID" ]; then
+            docker compose --profile standalone-https down --volumes --remove-orphans
+            echo "DISPOSABLE_COMPOSE_CLEANUP_PASS"
+          fi
+      - name: Enforce required actual integration gates
+        if: always()
+        env:
+          DISPOSABLE: ${{ steps.disposable.outcome }}
+          PROTOCOL: ${{ steps.protocol.outcome }}
+          LOCK: ${{ steps.lock.outcome }}
+          BROWSERS: ${{ steps.browsers.outcome }}
+        run: test "$DISPOSABLE" = success && test "$PROTOCOL" = success && test "$LOCK" = success && test "$BROWSERS" = success
+
+  native-package-smoke:
+    needs: packages
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: "3.12.16"
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: p03-sdk-candidate
+          path: ${{ runner.temp }}/p03-output
+      - name: Exact native archive consumer installation and identity smoke
+        shell: bash
+        run: |
+          set -euo pipefail
+          export P03_OUT="$RUNNER_TEMP/p03-output" P03_FIXTURE="$RUNNER_TEMP/p03-fixture"
+          python - <<'PY'
+          import os,pathlib,tarfile,shutil,hashlib
+          root=pathlib.Path(os.environ["P03_FIXTURE"])
+          out=pathlib.Path(os.environ["P03_OUT"])
+          for line in (out/"SHA256SUMS").read_text().splitlines():
+              digest,name=line.split("  ",1)
+              assert pathlib.Path(name).name==name
+              assert hashlib.sha256((out/name).read_bytes()).hexdigest()==digest,name
+          crates=root/"crates"; crates.mkdir(parents=True,exist_ok=True)
+          for name in ("licenx-core","licenx-native"):
+              with tarfile.open(out/(name+"-1.0.0.crate"),"r:gz") as t:
+                  assert all(m.isfile() or m.isdir() for m in t.getmembers())
+                  t.extractall(crates,filter="data")
+          c=root/"consumer"; (c/"src").mkdir(parents=True,exist_ok=True)
+          (c/"Cargo.toml").write_text('''[package]
+          name = "p03-consumer"
+          version = "0.0.0"
+          edition = "2021"
+          [dependencies]
+          licenx-native = {path="../crates/licenx-native-1.0.0"}
+          tokio = {version="=1.49.0", features=["rt-multi-thread","macros"]}
+          serde_json = "1.0"
+          [patch.crates-io]
+          licenx-core = {path="../crates/licenx-core-1.0.0"}
+          ''')
+          shutil.copyfile("SDK/client/rust/Cargo.lock",c/"Cargo.lock")
+          (c/"src/main.rs").write_text('''#[tokio::main]
+          async fn main() {
+              let id=licenx_native::device::discover("p03-package-smoke").await.unwrap();
+              assert!(id.starts_with("HWID-RUST-"));
+              println!("INSTALLED_NATIVE_CRATES_PASS");
+          }
+          ''')
+          PY
+          rustup toolchain install 1.93.0 --profile minimal
+          cargo +1.93.0 fetch --locked --manifest-path SDK/client/rust/Cargo.toml
+          cargo +1.93.0 run --offline --manifest-path "$P03_FIXTURE/consumer/Cargo.toml"
+          python - <<'PY'
+          import os,pathlib,tomllib
+          def entries(p):
+              return {(x["name"],x["version"],x.get("source"),x.get("checksum")) for x in tomllib.loads(pathlib.Path(p).read_text())["package"] if x.get("source")}
+          used=entries(pathlib.Path(os.environ["P03_FIXTURE"])/"consumer/Cargo.lock")
+          frozen=entries("SDK/client/rust/Cargo.lock")
+          assert used and used<=frozen,used-frozen
+          print("INSTALLED_CRATE_LOCK_SUBSET_PASS",len(used))
+          PY
+
+  final:
+    if: always()
+    needs: [packages,integration,native-package-smoke]
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Reject any failed required qualification
+        env:
+          PACKAGES: ${{ needs.packages.result }}
+          AUDIT: ${{ needs.packages.outputs.audit }}
+          INTEGRATION: ${{ needs.integration.result }}
+          PORTABLE: ${{ needs.native-package-smoke.result }}
+        run: |
+          test "$PACKAGES" = success
+          test "$AUDIT" = success
+          test "$INTEGRATION" = success
+          test "$PORTABLE" = success
+          echo "G10_G11_G12_FINAL_PASS"

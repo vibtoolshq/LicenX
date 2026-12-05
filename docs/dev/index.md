@@ -22,3 +22,7 @@ LicenX's implementation is a React browser UI, shared TypeScript server logic, a
 | Contribution and docs maintenance | [Contributing](contributing.md) |
 
 For exact runtime switches and environment variable names see [Configuration reference](https://github.com/vibtoolshq/LicenX/blob/main/docs/reference/configuration-reference.md). For the current audit coverage and non-verified areas see [Coverage](https://github.com/vibtoolshq/LicenX/blob/main/docs/reference/audit-coverage.md).
+
+## Additional SDK candidates
+
+[Native Rust integration](https://github.com/vibtoolshq/LicenX/tree/sdk/rust-wasm-01/SDK/client/rust/docs) and [browser extension WASM integration](https://github.com/vibtoolshq/LicenX/tree/sdk/rust-wasm-01/SDK/client/browser-extension/docs) reuse a shared signed verifier. Candidate only; separate registry and production approval required.

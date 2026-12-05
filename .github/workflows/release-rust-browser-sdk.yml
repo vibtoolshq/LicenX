@@ -1,0 +1,61 @@
+name: Rust/browser release preflight (read-only)
+on:
+  workflow_dispatch:
+    inputs:
+      qualification_run:
+        description: Successful exact Phase-03 qualification run ID
+        required: true
+        type: string
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Require owner-created SDK tag and successful source qualification
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ inputs.qualification_run }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = refs/tags/rust-browser-sdk-v1.0.0
+          [[ "$RUN_ID" =~ ^[0-9]+$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID" > "$RUNNER_TEMP/run.json"
+          python - <<'PY'
+          import json,os,pathlib,subprocess
+          r=json.loads((pathlib.Path(os.environ["RUNNER_TEMP"])/"run.json").read_text())
+          assert r["status"]=="completed" and r["conclusion"]=="success" and r["head_branch"]=="sdk/rust-wasm-01"
+          assert r["path"]==".github/workflows/sdk-rust-browser-ci.yml"
+          subprocess.run(["git","merge-base","--is-ancestor",r["head_sha"],"HEAD"],check=True)
+          subprocess.run(["git","diff","--exit-code",r["head_sha"],"HEAD","--","SDK","src","server.ts","Dockerfile","compose.yaml","package.json","package-lock.json"],check=True)
+          print("QUALIFIED_SOURCE_ANCESTOR_PASS")
+          PY
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: p03-sdk-candidate
+          run-id: ${{ inputs.qualification_run }}
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/release-candidate
+      - name: Verify exact archive receipts only; no publication
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/release-candidate"
+          sha256sum -c SHA256SUMS
+          python - <<'PY'
+          import json,os,pathlib
+          r=json.loads((pathlib.Path(os.environ["RUNNER_TEMP"])/"run.json").read_text())
+          p=json.load(open("provenance.json"))
+          assert p["source"]["commit"]==r["head_sha"]
+          assert len(p["subjects"])==5
+          assert all(x["result"]=="PASS" for x in json.load(open("g12-audit.json"))["checks"])
+          print("RELEASE_ARTIFACT_PREFLIGHT_PASS_READ_ONLY")
+          PY
+          echo "Registry ownership, trusted publication authority and owner approval are still separate. No registry/release writes."
