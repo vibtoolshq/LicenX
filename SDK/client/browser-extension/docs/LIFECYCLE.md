@@ -1,0 +1,7 @@
+# Lifecycle
+
+Create: permission + durable scoped ID + local WASM + optional restricted RAM-session hints -> LoggedOut. Login requires signed active response bound to fresh nonce/key/app/HWID -> Online. Ping is a fresh signed proof -> HttpFallback (shared core label, HTTPS-only). A verified terminal denial -> LoggedOut. Unverified TLS/signature/format/permission -> PausedUnverified. Timeout/rate/service may enter bounded OfflineGrace for an existing valid session, default 0. Expired signed license or monotonic freshness never grants access.
+
+Candidate-first replacement verifies new key; same-key no unbind; old v2 release required before committing candidate; failed release pauses old session and attempts candidate cleanup. Pending key hints are reconciled before another binding. Serialized background queue prevents stale response races. Logout clears local state immediately and releases through proof-bound v2; retry signed proof once on 403. Signed DEVICE_UNBOUND establishes no active binding, not a successful release receipt.
+
+Worker/event-page startup registers listeners before async init; alarms drive tick, stale status rechecks signed proof. Optional volatile recovery requires active signed ping before full validate; no offline cached authorization. A real browser restart clears storage.session; opt-in does not promise disk recovery. Delayed/suspended alarms do not extend freshness. Shutdown/uninstall may leave remote slot until lease expiration; use explicit logout.

@@ -79,3 +79,9 @@ All 39 existing `docs/` Markdown paths and navigation are preserved. The [route 
 ## Vib Docs Engine integration
 
 The canonical configuration is [.vibtools/docs.config.json](../.vibtools/docs.config.json), with docsType: both, targets.users.docsPath: docs/users, and targets.developer.docsPath: docs/dev. The existing 39 Markdown files are preserved. All 28 audience pages use explicit ordered frontmatter; cross-target and repository-level references use absolute GitHub URLs. docs/reference/ and this inventory remain available in the repository and are not separate portal targets.
+## Added SDK candidate feature pages
+
+- [users/features/rust-sdk.md](users/features/rust-sdk.md) — native Rust candidate.
+- [users/features/browser-sdk.md](users/features/browser-sdk.md) — browser extension candidate.
+
+The SDK package guides reside under SDK/, not additional portal routes.

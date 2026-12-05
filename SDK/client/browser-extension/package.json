@@ -1,0 +1,43 @@
+{
+  "name": "licenx",
+  "version": "1.0.0",
+  "description": "LicenX browser extension SDK with local WASM and signed HTTPS",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "docs",
+    "examples",
+    "README.md",
+    "LICENSE",
+    "CHANGELOG.md",
+    "licenx.config.example.json"
+  ],
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "package": "node scripts/package.mjs",
+    "test": "node --experimental-strip-types --test tests/client.test.ts tests/lifecycle.test.ts tests/security.test.ts",
+    "test:browser": "node --experimental-strip-types --test tests/package.test.ts"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3",
+    "playwright": "1.56.1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/vibtoolshq/LicenX.git",
+    "directory": "SDK/client/browser-extension"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

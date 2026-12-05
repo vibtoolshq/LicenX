@@ -1,0 +1,19 @@
+# English integration guide
+
+## Install and configure
+Use reviewed local candidate bytes, not a remote script/CDN. Copy dist into the extension package; add the exact HTTPS hostname in host_permissions and fill the public configuration in background.js. The manifest examples use Chromium MV3 module service worker and Firefox MV3 nonpersistent module background script. Keep only storage/alarms permissions and the required host. Do not expose the SDK as a web-accessible resource, external message API or general fetch proxy. See QUICK_START.
+
+## Identity and credentials
+The background creates a cryptographically random 128-bit ID, scoped to exact server origin and app slug. The only durable SDK data is that installation ID. Reinstall/reset can change it and consume a new device slot; release before reset. No hardware fingerprint or automatic Python/native identity migration. Default keys/proofs are RAM-only. Explicit retainSession:true stores active/pending key hints in restricted storage.session, if supported. It is not an encrypted vault; other trusted extension code and the user can inspect it. No proof/ticket/stats capability or authorization flag is stored. Never use storage.local/sync for keys.
+
+## Login and authorization
+Use registerBackground from the packaged module; allow only the configured popup sender and login/status/ping/logout/reportStats actions. Popup calls runtime.sendMessage({action:"login",key}) and immediately clears input. The shared WASM verifier uses configured RSA/Ed25519 PEM, fresh CSPRNG nonce and request binding, not a response-supplied key. status.authorized is the licensing decision; hasLoginSession only indicates UI state. Check fresh status on every protected operation; never trust a previously displayed UI label. Server resources require their own authorization.
+
+## Recovery and heartbeat
+The background registers startup/install/alarm/message listeners synchronously. Browser alarms are best-effort and may be delayed by sleep/throttling. Authorization expires on monotonic freshness and signed expiry, even when alarms are delayed. With opt-in session storage, a restarted background requires fresh signed active ping then full signed validation; no offline initial login or restore of cached authorization. Without opt-in, re-enter key after worker suspension. Signed terminal denial clears local state. Unverified TLS, permission, signature or format failure pauses; only bounded configured grace for known timeout/rate/service failures. The default is zero grace.
+
+## Replacement, stats and logout
+Candidate validation precedes old proof-bound v2 release. Same key does not release its own binding. Failed release retains old UI paused and attempts candidate cleanup; pending keys are reconciled before another binding. Explicit reportStats sends non-sensitive scalar metrics using a fresh signed capability; the report does not renew the lease. No automatic metrics collection. Logout immediately clears local authorization and reconciles proof-bound release. Released confirms success; AlreadyLoggedOut means no active binding was confirmed; RemoteUnconfirmed requires retry. Browser shutdown/uninstall cannot guarantee remote release. If storage is failing, fix it before recovery; use operator/device controls for orphaned slots.
+
+## Transport and limits
+HTTPS Fetch only, exact pinned origin/host permission, no redirects/cookies/referrer, bounded response and timeout, browser certificate/hostname validation. Browser WebSocket cannot supply the native one-use Authorization header and existing server refuses Origin-bearing ticket requests; useWebSocket:true is rejected. No header spoofing or server security change. Local WASM/JS is modifiable, so do not claim crack-proof enforcement. See API_REFERENCE, SECURITY, LIFECYCLE and TROUBLESHOOTING.

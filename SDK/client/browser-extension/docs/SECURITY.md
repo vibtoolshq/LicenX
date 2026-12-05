@@ -1,0 +1,7 @@
+# Security boundary
+
+Use only trusted extension background and exact popup sender URL/runtime ID. No external messaging, content script, web-accessible WASM, generic URL/request/signing proxy or wildcard host. Local WASM verified using the accepted Rust core; no JS fallback. CSP script-src 'self' 'wasm-unsafe-eval'; object-src 'none' allows WebAssembly compilation, not JavaScript eval. No remote scripts or insecure TLS/Origin workaround. Fetch credentials omitted, redirects fail, exact origin and host permission checked before/after requests; permission epoch rejects late response after removal. Unknown Fetch failure is ambiguous TLS/network and pauses, not guessed grace.
+
+Durable data only installation ID scoped by origin/app; optional storage.session active/pending key hints restricted to trusted contexts (Chrome explicit access level; Firefox default). Not encrypted against trusted extension/user. No persistent authorization, signing private key, logout proof, WSS ticket or stats token. Never log secrets or expose to popup except user-provided input. Storage failures fail closed locally. A failed write/removal can leave a previous browser-managed record; repair storage, retry explicit logout or operator release. Recovery always requires new signed server proof, never cached grant. Stats must not contain sensitive values even if shape validation passes.
+
+Client is modifiable; no tamper-proof DRM or server authorization bypass. Shutdown/uninstall cannot guarantee release. [Shared security](../../../protocol/SECURITY.md).

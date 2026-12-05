@@ -1,0 +1,266 @@
+name: Rust/browser v1.0.0 release (qualified bytes only)
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/workflows/release-rust-browser-sdk.yml"
+  workflow_dispatch:
+    inputs:
+      review_pr:
+        description: Merged independently approved PR number
+        required: true
+        type: string
+      independent_reviewer:
+        description: Previously verified independent human reviewer login
+        required: true
+        type: string
+permissions:
+  contents: read
+  actions: read
+  pull-requests: read
+concurrency:
+  group: licenx-rust-browser-v1.0.0-release
+  cancel-in-progress: false
+env:
+  P03_CI: "1"
+  SDK_TAG: rust-browser-sdk-v1.0.0
+  NPM_PACKAGE: licenx
+  TARBALL: licenx-1.0.0.tgz
+jobs:
+  verify:
+    if: github.repository == 'vibtoolshq/LicenX' && ((github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'sdk/rust-wasm-01') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/tags/rust-browser-sdk-v1.0.0'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      artifact: ${{ steps.qualified.outputs.artifact }}
+      digest: ${{ steps.qualified.outputs.digest }}
+      head: ${{ steps.qualified.outputs.head }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: "22.22.0"
+      - name: Verify original successful run and exact archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/47496289554" > "$RUNNER_TEMP/prior-run.json"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/15922028238" > "$RUNNER_TEMP/prior-artifact.json"
+          python3 - <<'PY'
+          import os,json,pathlib
+          d=pathlib.Path(os.environ["RUNNER_TEMP"])
+          r=json.loads((d/"prior-run.json").read_text()); a=json.loads((d/"prior-artifact.json").read_text())
+          assert r["head_sha"]=="82f898de3786bea300ff1e1d1157023415daf59e" and r["conclusion"]=="success" and r["status"]=="completed"
+          assert a["id"]==15922028238 and not a["expired"] and a["digest"]=="sha256:ef6e7f57115c76f3947eab4bcaa670d56af748d35430dfb7096511b8ca09975a"
+          PY
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/15922028238/zip" > "$RUNNER_TEMP/qualified.zip"
+          echo 'ef6e7f57115c76f3947eab4bcaa670d56af748d35430dfb7096511b8ca09975a  '"$RUNNER_TEMP/qualified.zip" | sha256sum -c
+      - name: Locate accepted metadata artifact for exact configuration descendant
+        id: qualified
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event_name == 'pull_request' && github.event.pull_request.number || inputs.review_pr }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$PR" =~ ^[1-9][0-9]*$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" > "$RUNNER_TEMP/pr.json"
+          head=$(jq -r '.head.sha' "$RUNNER_TEMP/pr.json")
+          [[ "$head" =~ ^[0-9a-f]{40}$ ]]
+          test "$(jq -r '.head.ref' "$RUNNER_TEMP/pr.json")" = sdk/rust-wasm-01
+          test "$(jq -r '.base.ref' "$RUNNER_TEMP/pr.json")" = main
+          test "$(git rev-parse "$head^{tree}")" = "$(git rev-parse HEAD^{tree})"
+          test "$PR" = 5
+          git merge-base --is-ancestor ba77b583b86c5a4a29cc21bcf451b5490ee8f449 HEAD
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/47506958453" > "$RUNNER_TEMP/repack-run.json"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/15927128070" > "$RUNNER_TEMP/repack-artifact.json"
+          python3 - <<'PY'
+          import json,os,pathlib
+          d=pathlib.Path(os.environ["RUNNER_TEMP"])
+          r=json.loads((d/"repack-run.json").read_text()); a=json.loads((d/"repack-artifact.json").read_text())
+          assert r["head_sha"]=="ba77b583b86c5a4a29cc21bcf451b5490ee8f449" and r["conclusion"]=="success" and r["status"]=="completed"
+          assert a["id"]==15927128070 and not a["expired"] and a["digest"]=="sha256:ade54e5343da558d33a6374b8af11e07eb9e0c93da74b9fa2ce4c3fbc5c73013"
+          PY
+          echo "head=ba77b583b86c5a4a29cc21bcf451b5490ee8f449" >> "$GITHUB_OUTPUT"
+          echo "run=47506958453" >> "$GITHUB_OUTPUT"
+          echo "artifact=15927128070" >> "$GITHUB_OUTPUT"
+          echo "digest=sha256:ade54e5343da558d33a6374b8af11e07eb9e0c93da74b9fa2ce4c3fbc5c73013" >> "$GITHUB_OUTPUT"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/15927128070/zip" > "$RUNNER_TEMP/repacked.zip"
+          echo 'ade54e5343da558d33a6374b8af11e07eb9e0c93da74b9fa2ce4c3fbc5c73013  '"$RUNNER_TEMP/repacked.zip" | sha256sum -c
+      - name: Verify metadata-only derivative against original qualified bytes
+        env:
+          QUALIFIED_HEAD: ${{ steps.qualified.outputs.head }}
+          QUALIFIED_RUN: ${{ steps.qualified.outputs.run }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          export P03_OUT="$RUNNER_TEMP/qualified"
+          node SDK/protocol/tests/artifact-audit.mjs --verify-repacked-npm
+      - name: Read-only personal npm authentication and name availability
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$NODE_AUTH_TOKEN"
+          umask 077
+          export NPM_CONFIG_USERCONFIG="$RUNNER_TEMP/npm-auth"
+          trap 'rm -f "$NPM_CONFIG_USERCONFIG"' EXIT
+          printf '%s\n' '//registry.npmjs.org/:_authToken=${NODE_AUTH_TOKEN}' > "$NPM_CONFIG_USERCONFIG"
+          identity=$(npm whoami --registry=https://registry.npmjs.org/ 2>/dev/null)
+          test "$identity" = vibtoolshub
+          echo "NPM_PERSONAL_ACCOUNT_AUTHENTICATION_PASS"
+          test "$(curl -sS -o /dev/null -w '%{http_code}' 'https://registry.npmjs.org/licenx')" = 404
+          echo "UNSCOPED_NPM_NAME_NOT_FOUND_PUBLICLY"
+          echo "Authentication and name availability are not proof of token first-publication grants."
+
+  publish:
+    if: github.event_name == 'workflow_dispatch' && github.repository == 'vibtoolshq/LicenX' && github.ref == 'refs/tags/rust-browser-sdk-v1.0.0'
+    needs: verify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      actions: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Exact merged review and immutable release policy
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ inputs.review_pr }}
+          REVIEWER: ${{ inputs.independent_reviewer }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$PR_NUMBER" =~ ^[1-9][0-9]*$ ]]
+          [[ "$REVIEWER" =~ ^[a-zA-Z0-9-]+$ ]]
+          git merge-base --is-ancestor ba77b583b86c5a4a29cc21bcf451b5490ee8f449 HEAD
+          test "$(git rev-parse ba77b583b86c5a4a29cc21bcf451b5490ee8f449^{tree})" = d8e72420967014c664a0ef77769bd6355f674ad8
+          git diff --exit-code ba77b583b86c5a4a29cc21bcf451b5490ee8f449 HEAD -- . ':(exclude).github/workflows/sdk-rust-browser-ci.yml' ':(exclude).github/workflows/release-rust-browser-sdk.yml' ':(exclude)SDK/protocol/tests/artifact-audit.mjs' ':(exclude)tsconfig.json'
+          test "$(git diff --name-status --no-renames ba77b583b86c5a4a29cc21bcf451b5490ee8f449 HEAD | sort)" = "$(printf 'M\t.github/workflows/release-rust-browser-sdk.yml\nM\t.github/workflows/sdk-rust-browser-ci.yml\nM\tSDK/protocol/tests/artifact-audit.mjs\nM\ttsconfig.json' | sort)"
+          git diff --check ba77b583b86c5a4a29cc21bcf451b5490ee8f449 HEAD
+          python3 - <<'PY'
+          import json,pathlib,subprocess
+          before=json.loads(subprocess.check_output(["git","show","ba77b583b86c5a4a29cc21bcf451b5490ee8f449:tsconfig.json"]))
+          assert "exclude" not in before and "include" not in before and "files" not in before
+          before["exclude"]=["node_modules","bower_components","jspm_packages","SDK/client/browser-extension"]
+          assert json.loads(pathlib.Path("tsconfig.json").read_text())==before
+          print("EXACT_ROOT_TYPESCRIPT_BOUNDARY_PASS")
+          PY
+          test "$(git rev-parse HEAD)" = "$(git ls-remote origin refs/heads/main | cut -f1)"
+          gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" > "$RUNNER_TEMP/pr.json"
+          gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/reviews" > "$RUNNER_TEMP/reviews.json"
+          gh api "repos/$GITHUB_REPOSITORY/collaborators/$REVIEWER/permission" > "$RUNNER_TEMP/permission.json"
+          gh api -H 'X-GitHub-Api-Version: 2026-03-10' "repos/$GITHUB_REPOSITORY/immutable-releases" > "$RUNNER_TEMP/immutable.json"
+          gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases" > "$RUNNER_TEMP/releases.json"
+          python3 - <<'PY'
+          import os,pathlib,json,subprocess
+          root=pathlib.Path(os.environ["RUNNER_TEMP"])
+          load=lambda n:json.loads((root/n).read_text())
+          p=load("pr.json"); reviewer=os.environ["REVIEWER"].lower()
+          assert p["merged"] and p["merge_commit_sha"]==os.environ["GITHUB_SHA"]
+          assert p["head"]["repo"]["full_name"]==os.environ["GITHUB_REPOSITORY"] and p["head"]["ref"]=="sdk/rust-wasm-01" and p["base"]["ref"]=="main"
+          assert reviewer not in {p["user"]["login"].lower(),"technicelnurnobi","teamdarkdevil-dev"}
+          assert load("permission.json")["permission"] in ("write","maintain","admin")
+          h=p["head"]["sha"]
+          assert subprocess.check_output(["git","rev-parse",h+"^{tree}"],text=True).strip()==subprocess.check_output(["git","rev-parse","HEAD^{tree}"],text=True).strip()
+          latest={}
+          for page in load("reviews.json"):
+            for r in page:
+              if r["state"] in ("APPROVED","CHANGES_REQUESTED","DISMISSED"):
+                latest[r["user"]["login"].lower()]=r
+          assert not any(r["state"]=="CHANGES_REQUESTED" for r in latest.values())
+          r=latest[reviewer]
+          assert r["state"]=="APPROVED" and r["commit_id"]==h and r["user"]["type"]=="User"
+          runs=json.loads(subprocess.check_output(["gh","api","repos/"+os.environ["GITHUB_REPOSITORY"]+"/actions/workflows/sdk-rust-browser-ci.yml/runs?event=push&head_sha="+h+"&status=success"],text=True))["workflow_runs"]
+          assert any(x["head_sha"]==h and x["conclusion"]=="success" and x["event"]=="push" for x in runs),"Missing successful exact-head release activation"
+          assert load("immutable.json")["enabled"] is True
+          assert not any(r["tag_name"]==os.environ["SDK_TAG"] for page in load("releases.json") for r in page)
+          print("CURRENT_REVIEW_AND_IMMUTABLE_POLICY_PASS")
+          PY
+      - name: Fetch exact accepted metadata-only package artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT: ${{ needs.verify.outputs.artifact }}
+          DIGEST: ${{ needs.verify.outputs.digest }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$ARTIFACT" =~ ^[0-9]+$ ]]
+          [[ "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$ARTIFACT/zip" > "$RUNNER_TEMP/repacked.zip"
+          echo "${DIGEST#sha256:}  $RUNNER_TEMP/repacked.zip" | sha256sum -c
+          mkdir "$RUNNER_TEMP/qualified"
+          unzip -q "$RUNNER_TEMP/repacked.zip" -d "$RUNNER_TEMP/qualified"
+          cd "$RUNNER_TEMP/qualified"
+          sha256sum -c SHA256SUMS
+          test "$(jq -r '.npm.name' npm-repack.json)" = licenx
+          test "$(jq -r '.npm.version' npm-repack.json)" = 1.0.0
+          echo "TARBALL_HASH=$(jq -r '.npm.sha256' npm-repack.json)" >> "$GITHUB_ENV"
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: "22.22.0"
+      - name: Stage GitHub Release assets without publication
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/qualified"
+          gh release create "$SDK_TAG" --draft --verify-tag --title "LicenX Rust and Browser SDK v1.0.0" --notes 'Exact qualified artifacts from CI 47496289554. Rust crates are GitHub-only; crates.io publication deferred. Browser package is unscoped npm licenx v1.0.0, metadata-only repack from the accepted runtime artifact. Python and production deployment unchanged. Stable Rust 1.93.0 qualified; see included provenance and advisory disposition.' ./*
+          id=$(gh release view "$SDK_TAG" --json databaseId --jq '.databaseId')
+          gh api "repos/$GITHUB_REPOSITORY/releases/$id" > "$RUNNER_TEMP/release.json"
+          python3 - <<'PY'
+          import os,pathlib,json,hashlib
+          r=json.loads((pathlib.Path(os.environ["RUNNER_TEMP"])/"release.json").read_text())
+          root=pathlib.Path(os.environ["RUNNER_TEMP"])/"qualified"
+          assert r["draft"] and r["tag_name"]==os.environ["SDK_TAG"]
+          assert {a["name"]:a["digest"] for a in r["assets"]}=={p.name:"sha256:"+hashlib.sha256(p.read_bytes()).hexdigest() for p in root.iterdir()}
+          print("DRAFT_ASSET_DIGESTS_PASS")
+          PY
+      - name: Publish exact browser npm archive
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$NODE_AUTH_TOKEN"
+          umask 077
+          export NPM_CONFIG_USERCONFIG="$RUNNER_TEMP/npm-auth"
+          trap 'rm -f "$NPM_CONFIG_USERCONFIG"' EXIT
+          printf '%s\n' '//registry.npmjs.org/:_authToken=${NODE_AUTH_TOKEN}' > "$NPM_CONFIG_USERCONFIG"
+          test "$(npm whoami --registry=https://registry.npmjs.org/)" = vibtoolshub
+          test "$(curl -sS -o /dev/null -w '%{http_code}' 'https://registry.npmjs.org/licenx')" = 404
+          cd "$RUNNER_TEMP/qualified"
+          echo "$TARBALL_HASH  $TARBALL" | sha256sum -c
+          npm publish "./$TARBALL" --access public --ignore-scripts --registry=https://registry.npmjs.org/
+      - name: Verify npm bytes and finalize immutable release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          url='https://registry.npmjs.org/licenx/-/licenx-1.0.0.tgz'
+          curl --fail --silent --show-error --retry 5 --retry-all-errors --location --proto '=https' --proto-redir '=https' "$url" -o "$RUNNER_TEMP/npm-published.tgz"
+          echo "$TARBALL_HASH  $RUNNER_TEMP/npm-published.tgz" | sha256sum -c
+          gh release edit "$SDK_TAG" --draft=false
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$SDK_TAG" > "$RUNNER_TEMP/published.json"
+          python3 - <<'PY'
+          import os,json,pathlib,hashlib
+          root=pathlib.Path(os.environ["RUNNER_TEMP"])
+          r=json.loads((root/"published.json").read_text())
+          assert not r["draft"] and r["immutable"] is True and r["tag_name"]==os.environ["SDK_TAG"]
+          assert {a["name"]:a["digest"] for a in r["assets"]}=={p.name:"sha256:"+hashlib.sha256(p.read_bytes()).hexdigest() for p in (root/"qualified").iterdir()}
+          print("NPM_EXACT_BYTES_AND_IMMUTABLE_GITHUB_RELEASE_PASS")
+          PY
