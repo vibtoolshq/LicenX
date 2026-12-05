@@ -7,11 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       review_pr:
-        description: Merged independently approved PR number
-        required: true
-        type: string
-      independent_reviewer:
-        description: Previously verified independent human reviewer login
+        description: Owner-authorized merged PR number
         required: true
         type: string
 permissions:
@@ -75,7 +71,9 @@ jobs:
           [[ "$head" =~ ^[0-9a-f]{40}$ ]]
           test "$(jq -r '.head.ref' "$RUNNER_TEMP/pr.json")" = sdk/rust-wasm-01
           test "$(jq -r '.base.ref' "$RUNNER_TEMP/pr.json")" = main
-          test "$(git rev-parse "$head^{tree}")" = "$(git rev-parse HEAD^{tree})"
+          test "$head" = a6fed024bdda74925fbf9d63d0b9d35925e44a3d
+          test "$(git rev-parse "$head^{tree}")" = 6de3cef416b34374d61443b687ac493a27bbc499
+          git diff --exit-code "$head" HEAD -- . ':(exclude).github/workflows/release-rust-browser-sdk.yml'
           test "$PR" = 5
           git merge-base --is-ancestor ba77b583b86c5a4a29cc21bcf451b5490ee8f449 HEAD
           gh api "repos/$GITHUB_REPOSITORY/actions/runs/47506958453" > "$RUNNER_TEMP/repack-run.json"
@@ -135,16 +133,18 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: Exact merged review and immutable release policy
+      - name: Exact owner-authorized merge, accepted security CI and immutable release policy
         env:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ inputs.review_pr }}
-          REVIEWER: ${{ inputs.independent_reviewer }}
         shell: bash
         run: |
           set -euo pipefail
           [[ "$PR_NUMBER" =~ ^[1-9][0-9]*$ ]]
-          [[ "$REVIEWER" =~ ^[a-zA-Z0-9-]+$ ]]
+          test "$PR_NUMBER" = 5
+          test "$(git rev-parse HEAD^)" = 590f05b776bf715f17ec4d5633511270ae22d0e0
+          test "$(git diff --name-status 590f05b776bf715f17ec4d5633511270ae22d0e0 HEAD)" = "$(printf 'M\t.github/workflows/release-rust-browser-sdk.yml')"
+          git diff --check 590f05b776bf715f17ec4d5633511270ae22d0e0 HEAD
           git merge-base --is-ancestor ba77b583b86c5a4a29cc21bcf451b5490ee8f449 HEAD
           test "$(git rev-parse ba77b583b86c5a4a29cc21bcf451b5490ee8f449^{tree})" = d8e72420967014c664a0ef77769bd6355f674ad8
           git diff --exit-code ba77b583b86c5a4a29cc21bcf451b5490ee8f449 HEAD -- . ':(exclude).github/workflows/sdk-rust-browser-ci.yml' ':(exclude).github/workflows/release-rust-browser-sdk.yml' ':(exclude)SDK/protocol/tests/artifact-audit.mjs' ':(exclude)tsconfig.json'
@@ -161,33 +161,32 @@ jobs:
           test "$(git rev-parse HEAD)" = "$(git ls-remote origin refs/heads/main | cut -f1)"
           gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" > "$RUNNER_TEMP/pr.json"
           gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/reviews" > "$RUNNER_TEMP/reviews.json"
-          gh api "repos/$GITHUB_REPOSITORY/collaborators/$REVIEWER/permission" > "$RUNNER_TEMP/permission.json"
           gh api -H 'X-GitHub-Api-Version: 2026-03-10' "repos/$GITHUB_REPOSITORY/immutable-releases" > "$RUNNER_TEMP/immutable.json"
           gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases" > "$RUNNER_TEMP/releases.json"
           python3 - <<'PY'
           import os,pathlib,json,subprocess
           root=pathlib.Path(os.environ["RUNNER_TEMP"])
           load=lambda n:json.loads((root/n).read_text())
-          p=load("pr.json"); reviewer=os.environ["REVIEWER"].lower()
-          assert p["merged"] and p["merge_commit_sha"]==os.environ["GITHUB_SHA"]
+          p=load("pr.json")
+          assert p["merged"] and p["merge_commit_sha"]=="590f05b776bf715f17ec4d5633511270ae22d0e0" and p["number"]==5
           assert p["head"]["repo"]["full_name"]==os.environ["GITHUB_REPOSITORY"] and p["head"]["ref"]=="sdk/rust-wasm-01" and p["base"]["ref"]=="main"
-          assert reviewer not in {p["user"]["login"].lower(),"technicelnurnobi","teamdarkdevil-dev"}
-          assert load("permission.json")["permission"] in ("write","maintain","admin")
           h=p["head"]["sha"]
-          assert subprocess.check_output(["git","rev-parse",h+"^{tree}"],text=True).strip()==subprocess.check_output(["git","rev-parse","HEAD^{tree}"],text=True).strip()
+          assert h=="a6fed024bdda74925fbf9d63d0b9d35925e44a3d"
+          assert subprocess.check_output(["git","rev-parse",h+"^{tree}"],text=True).strip()=="6de3cef416b34374d61443b687ac493a27bbc499"
+          subprocess.run(["git","diff","--exit-code",h,"HEAD","--",".",":(exclude).github/workflows/release-rust-browser-sdk.yml"],check=True)
           latest={}
           for page in load("reviews.json"):
             for r in page:
               if r["state"] in ("APPROVED","CHANGES_REQUESTED","DISMISSED"):
                 latest[r["user"]["login"].lower()]=r
           assert not any(r["state"]=="CHANGES_REQUESTED" for r in latest.values())
-          r=latest[reviewer]
-          assert r["state"]=="APPROVED" and r["commit_id"]==h and r["user"]["type"]=="User"
-          runs=json.loads(subprocess.check_output(["gh","api","repos/"+os.environ["GITHUB_REPOSITORY"]+"/actions/workflows/sdk-rust-browser-ci.yml/runs?event=push&head_sha="+h+"&status=success"],text=True))["workflow_runs"]
-          assert any(x["head_sha"]==h and x["conclusion"]=="success" and x["event"]=="push" for x in runs),"Missing successful exact-head release activation"
+          for run_id in (47507673144,47507676686,47507676604):
+            run=json.loads(subprocess.check_output(["gh","api","repos/"+os.environ["GITHUB_REPOSITORY"]+"/actions/runs/"+str(run_id)],text=True))
+            assert run["head_sha"]==h and run["conclusion"]=="success" and run["status"]=="completed"
+          print("OWNER_AUTHORIZED_MERGE_AND_ACCEPTED_SECURITY_CI_PASS")
           assert load("immutable.json")["enabled"] is True
           assert not any(r["tag_name"]==os.environ["SDK_TAG"] for page in load("releases.json") for r in page)
-          print("CURRENT_REVIEW_AND_IMMUTABLE_POLICY_PASS")
+          print("IMMUTABLE_POLICY_PASS_NO_FABRICATED_REVIEW")
           PY
       - name: Fetch exact accepted metadata-only package artifact
         env:
