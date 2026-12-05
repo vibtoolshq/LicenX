@@ -42,16 +42,17 @@ jobs:
         run: |
           set -euo pipefail
           frozen=1ec8dd1e308f037883c4bbb9cfcce6da1aee7ddd
-          if [ "$BEFORE" = "$frozen" ] && git diff --quiet "$frozen" HEAD -- . ':(exclude).github/workflows/release-rust-browser-sdk.yml' ':(exclude).github/workflows/sdk-rust-browser-ci.yml'; then
-            test "$(git rev-parse HEAD^)" = "$frozen"
+          failed_activation=63cf2913081213ad340a876f46506bda69e022bc
+          if { [ "$BEFORE" = "$frozen" ] || [ "$BEFORE" = "$failed_activation" ]; } && git diff --quiet "$frozen" HEAD -- . ':(exclude).github/workflows/release-rust-browser-sdk.yml' ':(exclude).github/workflows/sdk-rust-browser-ci.yml'; then
+            test "$(git rev-parse HEAD^)" = "$BEFORE"
+            if [ "$BEFORE" = "$failed_activation" ]; then
+              test "$(git rev-parse "$failed_activation^")" = "$frozen"
+              test "$(git diff --name-status "$failed_activation" HEAD)" = "$(printf 'M\t.github/workflows/sdk-rust-browser-ci.yml')"
+            fi
             test "$(git rev-parse "$frozen^{tree}")" = 4b05b9edb071e2c362fe0539d370db1317a0e016
             test "$(git rev-parse HEAD:.github/workflows/release-rust-browser-sdk.yml)" = 03f5c270d20da133dd7698380593f4e3c57757db
             git diff --check "$frozen" HEAD
-            python3 - <<'PY'
-            import subprocess
-            delta=subprocess.check_output(["git","diff","--name-status","--no-renames","1ec8dd1e308f037883c4bbb9cfcce6da1aee7ddd","HEAD"],text=True).splitlines()
-            assert sorted(delta)==sorted(["M\t.github/workflows/release-rust-browser-sdk.yml","M\t.github/workflows/sdk-rust-browser-ci.yml"]),delta
-            PY
+            test "$(git diff --name-status --no-renames "$frozen" HEAD | sort)" = "$(printf 'M\t.github/workflows/release-rust-browser-sdk.yml\nM\t.github/workflows/sdk-rust-browser-ci.yml' | sort)"
             echo "mode=release" >> "$GITHUB_OUTPUT"
             echo "EXACT_RELEASE_ACTIVATION_ROUTE"
           else
